@@ -88,7 +88,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.7.0';
+const APP_VERSION='0.7.1';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -470,16 +470,27 @@ async function gToken(){if(gTok&&Date.now()<gTokExp)return gTok;await gisLoad();
  return new Promise((res,rej)=>{google.accounts.oauth2.initTokenClient({client_id:S.settings.gcid,scope:'https://www.googleapis.com/auth/calendar.readonly',
   callback:r=>{if(r.error)return rej(new Error(r.error));gTok=r.access_token;gTokExp=Date.now()+((+r.expires_in||3600)-60)*1000;res(gTok)},
   error_callback:e=>rej(new Error((e&&e.type)||'popup'))}).requestAccessToken({prompt:''})})}
+/* 가져올 캘린더: 설정에서 고른 것. 고른 적이 없으면 이름이 '계획표'인 것을 먼저 찾고, 없으면 보이게 해 둔 캘린더 전부 */
+function pickCals(all){S.settings.gcals=all.map(c=>({id:c.id,name:c.summaryOverride||c.summary||c.id,primary:!!c.primary}));
+ if(!S.settings.gcalSel){const m=S.settings.gcals.filter(c=>c.name.trim()==='계획표');if(m.length)S.settings.gcalSel=m.map(c=>c.id)}
+ const sel=(S.settings.gcalSel||[]).filter(id=>all.some(c=>c.id===id));return sel.length?all.filter(c=>sel.includes(c.id)):all.filter(c=>c.selected||c.primary)}
+const calName=c=>c.summaryOverride||c.summary||'';
+async function loadCals(b){b.disabled=true;b.textContent='불러오는 중…';
+ try{const tok=await gToken(),r=await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader',{headers:{Authorization:'Bearer '+tok}});if(!r.ok){if(r.status===401)gTok=null;throw new Error('http '+r.status)}
+  pickCals((await r.json()).items||[]);await save();render();toast('캘린더 '+S.settings.gcals.length+'개를 찾았어요. 가져올 것을 골라 주세요.')}
+ catch(e){b.disabled=false;b.textContent='캘린더 목록 불러오기';toast('캘린더 목록을 읽지 못했어요 ('+e.message+'). 한 번 더 눌러 주세요.')}}
+function gcalList(){if(!S.settings.gcid)return'';const cs=S.settings.gcals||[],sel=S.settings.gcalSel||[];
+ return`<label>계획으로 가져올 캘린더</label>${cs.map(c=>`<label class="todo" style="margin:0;color:inherit;font-size:15px"><input type="checkbox" data-gcal="${esc(c.id)}" ${sel.includes(c.id)?'checked':''}><span>${esc(c.name)}${c.primary?' <span class="muted">기본</span>':''}</span></label>`).join('')}${cs.length&&!sel.length?'<p class="muted">하나도 고르지 않으면 Google Calendar에서 보이게 해 둔 캘린더를 모두 가져와요.</p>':''}<button class="btn ghost" data-act="loadcals" style="margin-top:8px">캘린더 목록 ${cs.length?'새로 고침':'불러오기'}</button>`}
 async function importCal(b){const d=cmpDate||today();if(!S.settings.gcid)return toast('설정 탭의 Google Calendar에 클라이언트 ID를 먼저 넣어 주세요.');
  b.disabled=true;b.textContent='가져오는 중…';
  try{const tok=await gToken(),t0=atOn(d,pad(DAY_START)+':00'),t1=new Date(+t0+864e5-60000),G='https://www.googleapis.com/calendar/v3/';
   const gj=async u=>{const r=await fetch(G+u,{headers:{Authorization:'Bearer '+tok}});if(r.status===401){gTok=null;throw new Error('expired')}if(!r.ok)throw new Error('http '+r.status);return r.json()};
-  const cals=((await gj('users/me/calendarList?minAccessRole=reader')).items||[]).filter(c=>c.selected||c.primary),out=[],map=S.settings.planMap||{};
+  const cals=pickCals((await gj('users/me/calendarList?minAccessRole=reader')).items||[]),out=[],map=S.settings.planMap||{};
   for(const c of cals){const j=await gj(`calendars/${c.primary?'primary':encodeURIComponent(c.id)}/events?singleEvents=true&orderBy=startTime&maxResults=100&timeMin=${encodeURIComponent(t0.toISOString())}&timeMax=${encodeURIComponent(t1.toISOString())}`);
    for(const e of j.items||[]){if(!e.start||!e.start.dateTime||!e.end||!e.end.dateTime||e.status==='cancelled'||/^Lynn Log/.test(e.summary||''))continue; // 종일 일정과 회고 알림은 뺀다
     const a=new Date(Math.max(new Date(e.start.dateTime),t0)),z=new Date(Math.min(new Date(e.end.dateTime),t1));if(z<=a)continue;const title=e.summary||'(제목 없음)';
     out.push({id:uid(),date:d,start:hm(a),end:hm(z),engine:map[title]||classify(title)||'LE',text:title,source:'gcal',gid:e.id})}}
-  S.plans=S.plans.filter(p=>!(p.date===d&&p.source==='gcal')).concat(out);await save();render();toast(out.length?`캘린더 일정 ${out.length}건을 계획으로 가져왔어요. 엔진이 다르면 블록을 눌러 고쳐 주세요.`:'이 날 캘린더에 시간이 정해진 일정이 없어요.')}
+  S.plans=S.plans.filter(p=>!(p.date===d&&p.source==='gcal')).concat(out);await save();render();const from=cals.map(calName).filter(Boolean).slice(0,3).join(', ');toast(out.length?`${from}에서 일정 ${out.length}건을 계획으로 가져왔어요. 엔진이 다르면 블록을 눌러 고쳐 주세요.`:`이 날 ${from}에 시간이 정해진 일정이 없어요.`)}
  catch(e){b.disabled=false;b.textContent='캘린더에서 가져오기';const m=e.message;toast(m==='gis'?'Google 로그인 창을 불러오지 못했어요. 인터넷 연결을 봐 주세요.':m==='popup_closed'?'로그인 창을 닫았어요.':m==='popup_failed_to_open'?'로그인 창이 막혔어요. 한 번 더 눌러 주세요.':m==='access_denied'?'캘린더 읽기를 허용하지 않았어요.':m==='expired'?'로그인이 끝났어요. 한 번 더 눌러 주세요.':'캘린더를 읽지 못했어요 ('+m+').')}}
 function openPlan(id){const d=cmpDate||today(),p=S.plans.find(x=>x.id===id)||{start:'',end:'',engine:engines()[0].id,text:''},dl=$('#dlg');
  dl.innerHTML=`<h2>${id?'계획 고치기':'계획 추가'}</h2><div class="row"><div class="grow"><label for="ps">시작</label><input type="time" id="ps" value="${p.start}"></div><div class="grow"><label for="pe">끝</label><input type="time" id="pe" value="${p.end}"></div></div>
@@ -507,7 +518,7 @@ function vSettings(){return`<div class="card"><h2>엔진</h2>${S.settings.engine
  <p class="muted" style="margin-top:8px">키는 이 휴대폰 안에만 저장되고 백업 파일에는 들어가지 않아요.</p></div>
  <div class="card"><h2>Google Calendar</h2><p class="muted" style="margin-bottom:6px">캘린더의 일정을 읽어 통계의 "계획"으로 가져와요. 읽기만 하고 캘린더를 고치지 않아요. 가져온 일정은 이 휴대폰 안에만 저장돼요.</p>
  <label for="gcid">Google 클라이언트 ID</label><input type="text" id="gcid" autocomplete="off" value="${esc(S.settings.gcid||'')}" placeholder="….apps.googleusercontent.com">
- <p class="muted" style="margin-top:8px">${S.settings.gcid?'통계 탭의 "캘린더에서 가져오기"를 누르면 돼요.':'Google Cloud에서 한 번 만들어 붙여 넣어요.'}${Object.keys(S.settings.planMap||{}).length?' 엔진을 기억한 일정 제목 '+Object.keys(S.settings.planMap).length+'개.':''}</p></div>
+ ${gcalList()}<p class="muted" style="margin-top:8px">${S.settings.gcid?'통계 탭의 "캘린더에서 가져오기"를 누르면 돼요.':'Google Cloud에서 한 번 만들어 붙여 넣어요.'}${Object.keys(S.settings.planMap||{}).length?' 엔진을 기억한 일정 제목 '+Object.keys(S.settings.planMap).length+'개.':''}</p></div>
  <div class="card"><h2>개발 메모 ${S.notes.length}건</h2><p class="muted" style="margin-bottom:6px">말로 물어본 것과 앱에 대한 의견이 여기 쌓여요. 개발할 때 내보내서 PC로 보내요.</p>${S.notes.slice(-5).reverse().map(n=>`<div class="entry"><span class="grow"><span class="time">${n.date.slice(5)} ${hm(n.created)}</span><br>${esc(n.text)}${noteAns(n)}</span><button class="btn plain" data-delnote="${n.id}" aria-label="메모 삭제">✕</button></div>`).join('')}${S.notes.length>5?`<p class="muted">이전 ${S.notes.length-5}건은 내보낸 파일에서 볼 수 있어요.</p>`:''}
  <div class="row" style="margin-top:10px"><button class="btn ghost" data-act="exportnotes" ${S.notes.length?'':'disabled'}>메모 내보내기</button>${S.notes.length?'<button class="btn plain" data-act="clearnotes">모두 비우기</button>':''}</div></div>
  <div class="card"><h2>데이터</h2><p class="muted" style="margin-bottom:10px">기록은 이 휴대폰 안에만 저장돼요. 가끔 백업 파일을 내보내 두세요.</p>
@@ -643,6 +654,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(D.plan)openPlan(D.plan);
  else if(D.act==='addplan')openPlan();
  else if(D.act==='importcal')importCal(b);
+ else if(D.act==='loadcals')loadCals(b);
  else if(D.act==='saveplan')savePlan(D.id);
  else if(D.act==='delplan'){S.plans=S.plans.filter(p=>p.id!==D.id);save();$('#dlg').close();render()}
  else if(D.act==='copyplan'){const d=cmpDate||today();S.plans.filter(p=>p.date===addDays(d,-1)).forEach(p=>S.plans.push(Object.assign({},p,{id:uid(),date:d})));save();render();toast('전날 계획을 가져왔어요.')}
@@ -668,6 +680,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
  else if(t.id==='av'){S.settings.autoVoice=t.checked;save()}
  else if(t.id==='aion'){S.settings.ai.on=t.checked;save()}
  else if(t.id==='aimodel'){S.settings.ai.model=t.value;save()}
+ else if(t.dataset.gcal){const sel=new Set(S.settings.gcalSel||[]);t.checked?sel.add(t.dataset.gcal):sel.delete(t.dataset.gcal);S.settings.gcalSel=[...sel];save()}
  else if(t.id==='gcid'){S.settings.gcid=t.value.trim();gTok=null;save();render();toast(S.settings.gcid?'클라이언트 ID를 저장했어요.':'클라이언트 ID를 지웠어요.')}
  else if(t.id==='restore'&&t.files[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o.entries||!o.settings)throw 0;if(confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')){S=o;if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};save();render();toast('백업을 불러왔어요.')}}).catch(()=>toast('백업 파일을 읽지 못했어요.'))}});
 document.addEventListener('input',ev=>{if(ev.target.id==='txt')autoPick();else if(ev.target.dataset.qi&&draft){const q=draft.questions[+ev.target.dataset.qi];q.answer=ev.target.value.trim()||null;document.querySelectorAll('#dlg [data-dact=ans]').forEach(c=>{if(c.dataset.i===ev.target.dataset.qi)c.classList.remove('on')});$('#dlg [data-dact=commit]').textContent=draft.questions.some(x=>x.answer)?'답 반영하기':'저장'}else if(ev.target.id==='q'){query=ev.target.value;$('#hits').innerHTML=hitsHtml(S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50))}});
