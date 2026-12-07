@@ -68,6 +68,15 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 .erow span:last-child{text-align:right;color:var(--muted)}
 .due{font-size:11px;font-weight:700;color:#5B7FD6;white-space:nowrap;text-decoration:none;display:inline-block}
 .due.late{color:var(--accent)}
+.cmp{display:grid;grid-template-columns:22px 1fr 1fr;gap:6px}
+.cmp .hd{font-size:12px;font-weight:700;text-align:center;color:var(--muted);padding-bottom:4px}
+.cmp .col{position:relative;height:672px;border-radius:8px;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 56px);border-bottom:1px solid var(--line)}
+.cmp .hrs{position:relative;height:672px}
+.cmp .hrs span{position:absolute;right:0;font-size:10px;color:var(--muted)}
+.blk{position:absolute;left:2px;right:2px;border-radius:6px;background:var(--c);color:#fff;font-size:10px;line-height:1.25;padding:1px 5px;overflow:hidden;text-align:left;white-space:nowrap;text-overflow:ellipsis}
+.blk.plan{opacity:.72}
+.cmprow{display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:center;font-size:12px;margin:8px 0}
+.cmprow .bar{height:7px;margin:2px 0}
 .qbox{margin-top:10px;padding:12px;border-radius:14px;background:var(--soft)}
 .btn:disabled{opacity:.6}
 </style>
@@ -79,7 +88,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.5.4';
+const APP_VERSION='0.6.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -111,7 +120,7 @@ const DEFAULT_ENGINES=[
  {id:'RE',name:'회복',desc:'휴식·운동·식사',color:'#5FA85F',on:true,kw:['휴식','쉬었','쉼','쉬는','낮잠','잠','산책','운동','식사','밥','점심','저녁 먹','아침 먹','명상','샤워','커피','스트레칭']},
  {id:'EE',name:'영어',desc:'영어·토익',color:'#D9734E',on:false,kw:['영어','토익','단어','리스닝','회화']}
 ];
-let S={entries:[],todos:[],notes:[],days:{},ongoing:null,settings:{engines:DEFAULT_ENGINES,reviewTime:'22:30',autoVoice:true,ai:{on:true,model:'claude-opus-5-5'}}};
+let S={entries:[],todos:[],notes:[],plans:[],days:{},ongoing:null,settings:{engines:DEFAULT_ENGINES,reviewTime:'22:30',autoVoice:true,ai:{on:true,model:'claude-opus-5-5'}}};
 const save=()=>kset('state',S).catch(()=>toast('저장에 실패했어요. 저장 공간을 확인해 주세요.'));
 const engines=()=>S.settings.engines.filter(e=>e.on);
 const eng=id=>S.settings.engines.find(e=>e.id===id)||{id,name:id,color:'#999'};
@@ -437,9 +446,33 @@ function vReview(){const d=viewDate,t=pdate(d),es=entriesOf(d),ts=todosOf(d),dy=
 function rangeDates(){const t=pdate(today());let a,b;if(range==='week'){const off=(t.getDay()+6)%7;a=addDays(today(),-off);b=addDays(a,6)}else{a=dstr(new Date(t.getFullYear(),t.getMonth(),1));b=dstr(new Date(t.getFullYear(),t.getMonth()+1,0))}return[a,b]}
 function rangeStats(){const[a,b]=rangeDates(),es=S.entries.filter(e=>e.date>=a&&e.date<=b),ts=S.todos.filter(t=>t.date>=a&&t.date<=b),by=sumByEngine(es);
  return{a,b,es,ts,by,tot:Object.values(by).reduce((x,y)=>x+y,0),days:new Set(es.map(e=>e.date)).size}}
+/* ---------- 계획과 실제 비교 (하루는 새벽 4시부터) ---------- */
+let cmpDate=null;const CH=672;
+const offMin=(dt,d)=>Math.round((new Date(dt)-atOn(d,pad(DAY_START)+':00'))/60000);
+function blk(a,b,engine,text,attr,cls){a=Math.max(0,a);b=Math.min(1440,b);if(b<=a)return'';const g=eng(engine),h=Math.max(3,(b-a)/1440*CH);
+ return`<button class="blk ${cls||''}" ${attr} style="--c:${g.color};top:${a/1440*CH}px;height:${h}px" aria-label="${esc(g.name)} ${esc(text)} ${fmtMin(b-a)}">${h>=13?`<b>${g.id}</b> ${esc(text)}`:''}</button>`}
+const planMin=(p,d)=>[offMin(atOn(d,p.start),d),offMin(atOn(d,p.end),d)];
+function cmpHtml(){const d=cmpDate||today(),t=pdate(d),es=entriesOf(d),ps=S.plans.filter(p=>p.date===d),aby=sumByEngine(es.filter(e=>e.start)),pby={};
+ ps.forEach(p=>{const[a,b]=planMin(p,d);pby[p.engine]=(pby[p.engine]||0)+Math.max(0,b-a)});
+ const mx=Math.max(1,...Object.values(pby),...Object.values(aby)),un=es.filter(e=>!e.start).length,pt=Object.values(pby).reduce((x,y)=>x+y,0),at=Object.values(aby).reduce((x,y)=>x+y,0);
+ return`<div class="card"><div class="row" style="margin-bottom:8px"><button class="btn plain" data-cshift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>계획과 실제</b><br><span class="muted">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일${d===today()?' · 오늘':''}</span></div><button class="btn plain" data-cshift="1" aria-label="다음 날">▶</button></div>
+ <div class="cmp"><span></span><div class="hd">계획 ${pt?fmtMin(pt):''}</div><div class="hd">실제 ${at?fmtMin(at):''}</div>
+ <div class="hrs" aria-hidden="true">${[...Array(13)].map((_,i)=>`<span style="top:${i*56-(i?7:0)-(i===12?7:0)}px">${pad((DAY_START+i*2)%24)}</span>`).join('')}</div>
+ <div class="col">${ps.map(p=>{const[a,b]=planMin(p,d);return blk(a,b,p.engine,p.text,`data-plan="${p.id}"`,'plan')}).join('')}</div>
+ <div class="col">${es.filter(e=>e.start).map(e=>blk(offMin(e.start,d),offMin(e.end,d),e.engine,e.text,`data-edit="${e.id}"`)).join('')}</div></div>
+ ${un?`<p class="muted" style="margin-top:6px">시간이 비어 있어 표에 못 넣은 기록 ${un}건</p>`:''}
+ <div style="margin-top:10px">${engines().filter(e=>pby[e.id]||aby[e.id]).map(e=>{const p=pby[e.id]||0,a=aby[e.id]||0,df=a-p;return`<div class="cmprow"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div><div class="bar"><i style="--c:${e.color};opacity:.45;width:${p/mx*100}%"></i></div><div class="bar"><i style="--c:${e.color};width:${a/mx*100}%"></i></div><span class="muted" style="font-size:11px">계획 ${p?fmtMin(p):'없음'} · 실제 ${a?fmtMin(a):'없음'}${p&&df?` · ${df>0?'+':'−'}${fmtMin(Math.abs(df))}`:''}</span></div></div>`}).join('')||'<p class="muted">이 날의 계획과 기록이 없어요.</p>'}</div>
+ <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn ghost" data-act="addplan">계획 추가</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn plain" data-act="copyplan">전날 계획 가져오기</button>':''}<span class="grow"></span><span class="muted">블록을 누르면 고쳐요</span></div></div>`}
+function openPlan(id){const d=cmpDate||today(),p=S.plans.find(x=>x.id===id)||{start:'',end:'',engine:engines()[0].id,text:''},dl=$('#dlg');
+ dl.innerHTML=`<h2>${id?'계획 고치기':'계획 추가'}</h2><div class="row"><div class="grow"><label for="ps">시작</label><input type="time" id="ps" value="${p.start}"></div><div class="grow"><label for="pe">끝</label><input type="time" id="pe" value="${p.end}"></div></div>
+ <label for="peng">엔진</label><select id="peng">${engines().map(g=>`<option value="${g.id}" ${g.id===p.engine?'selected':''}>${g.id} ${esc(g.name)}</option>`).join('')}</select>
+ <label for="ptext">내용</label><input type="text" id="ptext" value="${esc(p.text)}" placeholder="예) 논문 쓰기">
+ <div class="row" style="margin-top:14px">${id?`<button class="btn plain" data-act="delplan" data-id="${id}">삭제</button>`:''}<span class="grow"></span><button class="btn plain" data-act="closedlg">취소</button><button class="btn" data-act="saveplan" data-id="${id||''}">저장</button></div>`;dl.showModal()}
+function savePlan(id){const d=cmpDate||today(),a=$('#ps').value,b=$('#pe').value;if(!a||!b)return toast('시작과 끝 시각을 넣어 주세요.');if(atOn(d,b)<=atOn(d,a))return toast('끝이 시작보다 늦어야 해요. 하루는 새벽 4시에 바뀌어요.');
+ const v={start:a,end:b,engine:$('#peng').value,text:$('#ptext').value.trim()||eng($('#peng').value).name},p=S.plans.find(x=>x.id===id);if(p)Object.assign(p,v);else S.plans.push(Object.assign({id:uid(),date:d},v));save();$('#dlg').close();render()}
 function vStats(){const r=rangeStats(),rate=r.ts.length?Math.round(r.ts.filter(t=>t.done).length/r.ts.length*100):0;
  const hits=query?S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50):[];
- return`<div class="card"><div class="chips" style="margin-bottom:12px"><button class="chip ${range==='week'?'on':''}" data-range="week">이번 주</button><button class="chip ${range==='month'?'on':''}" data-range="month">이번 달</button><span class="grow"></span><span class="muted" style="align-self:center">${r.a.slice(5)} ~ ${r.b.slice(5)}</span></div>
+ return`${cmpHtml()}<div class="card"><div class="chips" style="margin-bottom:12px"><button class="chip ${range==='week'?'on':''}" data-range="week">이번 주</button><button class="chip ${range==='month'?'on':''}" data-range="month">이번 달</button><span class="grow"></span><span class="muted" style="align-self:center">${r.a.slice(5)} ~ ${r.b.slice(5)}</span></div>
  <div class="stat"><div><b>${r.days}일</b><span class="muted">기록한 날</span></div><div><b>${fmtMin(r.tot)}</b><span class="muted">측정된 시간</span></div><div><b>${rate}%</b><span class="muted">할 일 완료</span></div></div></div>
  <div class="card"><h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn ghost" data-act="exportrange" style="margin-top:10px">요약 내보내기</button></div>
  <div class="card"><h2>기록 검색</h2><input type="search" id="q" placeholder="찾을 말" aria-label="기록 검색" value="${esc(query)}">
@@ -585,6 +618,12 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(D.act==='exportday')download(viewDate+'.md',dayMd(viewDate));
  else if(D.act==='exportrange'){const r=rangeDates();download(`${r[0]}_${range==='week'?'weekly':'monthly'}_review.md`,rangeMd())}
  else if(D.act==='update')checkUpdate(true);
+ else if(D.cshift){cmpDate=addDays(cmpDate||today(),+D.cshift);render()}
+ else if(D.plan)openPlan(D.plan);
+ else if(D.act==='addplan')openPlan();
+ else if(D.act==='saveplan')savePlan(D.id);
+ else if(D.act==='delplan'){S.plans=S.plans.filter(p=>p.id!==D.id);save();$('#dlg').close();render()}
+ else if(D.act==='copyplan'){const d=cmpDate||today();S.plans.filter(p=>p.date===addDays(d,-1)).forEach(p=>S.plans.push(Object.assign({},p,{id:uid(),date:d})));save();render();toast('전날 계획을 가져왔어요.')}
  else if(D.act==='exptext')expShare(false);
  else if(D.act==='expfile')expShare(true);
  else if(D.act==='expsave')expSave();
@@ -607,7 +646,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
  else if(t.id==='av'){S.settings.autoVoice=t.checked;save()}
  else if(t.id==='aion'){S.settings.ai.on=t.checked;save()}
  else if(t.id==='aimodel'){S.settings.ai.model=t.value;save()}
- else if(t.id==='restore'&&t.files[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o.entries||!o.settings)throw 0;if(confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')){S=o;if(!S.notes)S.notes=[];if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};save();render();toast('백업을 불러왔어요.')}}).catch(()=>toast('백업 파일을 읽지 못했어요.'))}});
+ else if(t.id==='restore'&&t.files[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o.entries||!o.settings)throw 0;if(confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')){S=o;if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};save();render();toast('백업을 불러왔어요.')}}).catch(()=>toast('백업 파일을 읽지 못했어요.'))}});
 document.addEventListener('input',ev=>{if(ev.target.id==='txt')autoPick();else if(ev.target.dataset.qi&&draft){const q=draft.questions[+ev.target.dataset.qi];q.answer=ev.target.value.trim()||null;document.querySelectorAll('#dlg [data-dact=ans]').forEach(c=>{if(c.dataset.i===ev.target.dataset.qi)c.classList.remove('on')});$('#dlg [data-dact=commit]').textContent=draft.questions.some(x=>x.answer)?'답 반영하기':'저장'}else if(ev.target.id==='q'){query=ev.target.value;$('#hits').innerHTML=hitsHtml(S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50))}});
 document.addEventListener('submit',ev=>{if(ev.target.id==='todoform'){ev.preventDefault();addTodo($('#todotxt').value);const keep=$('#txt').value;render();$('#txt').value=keep}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;checkUpdate();const t=$('#txt');if(tab==='today'&&t&&!t.value&&!$('#dlg').open)render()});
@@ -624,7 +663,7 @@ async function checkUpdate(byHand){let v;
  location.replace(location.pathname+'?v='+encodeURIComponent(v))}
 
 /* ---------- 시작 ---------- */
-(async()=>{try{const s=await kget('state');apiKey=(await kget('apikey').catch(()=>''))||'';if(s){S=Object.assign(S,s);if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};if(!S.notes)S.notes=[];for(const d of DEFAULT_ENGINES)if(!S.settings.engines.some(e=>e.id===d.id))S.settings.engines.push(d)}}catch(e){toast('저장소를 열지 못했어요.')}
+(async()=>{try{const s=await kget('state');apiKey=(await kget('apikey').catch(()=>''))||'';if(s){S=Object.assign(S,s);if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];for(const d of DEFAULT_ENGINES)if(!S.settings.engines.some(e=>e.id===d.id))S.settings.engines.push(d)}}catch(e){toast('저장소를 열지 못했어요.')}
  render();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
  checkUpdate();
