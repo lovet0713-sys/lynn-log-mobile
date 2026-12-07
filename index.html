@@ -182,9 +182,7 @@ nav button.on .nico{transform:translateY(-1px) scale(1.08)}
 .cl:nth-child(3n){color:color-mix(in srgb,var(--c) 55%,#221E1A)}
 .csign{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;font-family:'Nanum Brush Script','Nanum Pen Script',cursive;font-size:19px;color:#4A4038}
 .csign .seal{position:static;transform:rotate(-5deg)}
-.btn.paper{display:inline-flex;align-items:center;gap:7px;padding:9px 15px 9px 11px;min-height:42px;font-family:'Gowun Batang',serif;font-size:14.5px;font-weight:700;letter-spacing:-.02em;color:var(--ink);border-radius:9px 14px 10px 15px;
- background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .3' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .12 -.035'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E"),linear-gradient(180deg,color-mix(in srgb,var(--card) 62%,#8E7FD0),color-mix(in srgb,var(--card) 78%,#6E60B8));box-shadow:0 2px 6px rgba(var(--shadow),.3),inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.05)}
-.btn.paper svg{width:18px;height:18px;flex:none;filter:drop-shadow(0 1px 1px rgba(21,18,46,.4))}
+.btn.paper{display:inline-flex;align-items:center;padding:6px 12px;min-height:30px;font-family:'Gowun Batang',serif;font-size:12.5px;font-weight:700;letter-spacing:-.02em;color:var(--ink);border-radius:999px;background:color-mix(in srgb,var(--card) 80%,#8E7FD0);border:1px solid color-mix(in srgb,var(--muted) 35%,transparent);box-shadow:none}
 .btn.paper:active{transform:translateY(1px)}
 </style>
 </head>
@@ -195,7 +193,7 @@ nav button.on .nico{transform:translateY(-1px) scale(1.08)}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.17.0';
+const APP_VERSION='0.17.1';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -689,7 +687,7 @@ function cmpHtml(){const d=cmpDate||today(),t=pdate(d),es=entriesOf(d),ps=S.plan
  const P=layBlocks(ps.map(p=>{const[a,b]=planMin(p,d);return{a,b,engine:p.engine,text:p.text,attr:`data-plan="${p.id}"`}})),A=layBlocks(es.filter(e=>e.start).map(e=>({a:offMin(e.start,d),b:offMin(e.end,d),engine:e.engine,text:e.text,attr:`data-edit="${e.id}"`})));
  const sc=cmpScale=mkScale(P.concat(A)),lines=sc.cum.slice(0,24).map(y=>`<i class="hl" style="top:${y}px"></i>`).join('');
  return`<div class="row" style="margin-bottom:8px"><button class="btn plain" data-cshift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>계획과 실제</b><br><span class="muted">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일${d===today()?' · 오늘':''}</span></div><button class="btn plain" data-cshift="1" aria-label="다음 날">▶</button></div>
- <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn paper" data-act="importcal"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5" fill="#F6ECDD"/><rect x="3" y="4.5" width="14" height="4" rx="2" fill="#F4C08F"/><path d="M7 2.500v4M13 2.500v4" stroke="#5A54A0" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="12.5" r="2" fill="#8672CC"/></svg>캘린더에서 가져오기</button><button class="btn paper" data-act="addplan"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#F4C08F"/><path d="M10 6.500v7M6.5 10h7" stroke="#3A3470" stroke-width="1.8" stroke-linecap="round"/></svg>계획 추가</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn plain" data-act="copyplan">전날 계획 가져오기</button>':''}</div>
+ <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn paper" data-act="importcal">캘린더에서 가져오기</button><button class="btn paper" data-act="addplan">계획 추가</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn plain" data-act="copyplan">전날 계획 가져오기</button>':''}</div>
  <div style="margin-bottom:12px">${engines().filter(e=>pby[e.id]||aby[e.id]).map(e=>{const p=pby[e.id]||0,a=aby[e.id]||0,df=a-p;return`<div class="cmprow"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div><div class="bar"><i style="--c:${e.color};opacity:.45;width:${p/mx*100}%"></i></div><div class="bar"><i style="--c:${e.color};width:${a/mx*100}%"></i></div><span class="muted" style="font-size:11px">계획 ${p?fmtMin(p):'없음'} · 실제 ${a?fmtMin(a):'없음'}${p&&df?` · ${df>0?'+':'−'}${fmtMin(Math.abs(df))}`:''}</span></div></div>`}).join('')||'<p class="muted">이 날의 계획과 기록이 없어요.</p>'}</div>
  <div class="cmp"><span></span><div class="hd">계획 ${pt?fmtMin(pt):''}</div><div class="hd">실제 ${at?fmtMin(at):''}</div>
  <div class="hrs" aria-hidden="true" style="height:${sc.H}px">${[...Array(13)].map((_,k)=>`<span style="top:${sc.cum[k*2]-(k?7:0)-(k===12?7:0)}px">${pad((DAY_START+k*2)%24)}</span>`).join('')}</div>
@@ -755,7 +753,7 @@ function vStats(){const r=rangeStats(),rate=r.ts.length?Math.round(r.ts.filter(t
  const hits=query?S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50):[];
  const C={cmp:cmpHtml(),range:`<div class="chips" style="margin-bottom:12px"><button class="chip ${range==='week'?'on':''}" data-range="week">이번 주</button><button class="chip ${range==='month'?'on':''}" data-range="month">이번 달</button><span class="grow"></span><span class="muted" style="align-self:center">${r.a.slice(5)} ~ ${r.b.slice(5)}</span></div>
  <div class="stat"><div><b>${r.days}일</b><span class="muted">기록한 날</span></div><div><b>${fmtMin(r.tot)}</b><span class="muted">측정된 시간</span></div><div><b>${rate}%</b><span class="muted">할 일 완료</span></div></div>`,
- eng:`<h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn paper" data-act="exportrange" style="margin-top:10px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9.500v6a1.5 1.5 0 0 0 1.5 1.500h9a1.5 1.5 0 0 0 1.5-1.500v-6z" fill="#F6ECDD"/><path d="M10 12.500V3M6.5 6.200L10 2.800l3.5 3.4" fill="none" stroke="#F4C08F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>요약 내보내기</button>`,
+ eng:`<h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn paper" data-act="exportrange" style="margin-top:10px">요약 내보내기</button>`,
  search:`<h2>기록 검색</h2><input type="search" id="q" placeholder="찾을 말" aria-label="기록 검색" value="${esc(query)}">
  <div id="hits">${hitsHtml(hits)}</div>`};
  return statsOrder().map(k=>`<div class="card mv" data-card="${k}"><button class="grip" data-grip aria-label="${CARD_NAMES[k]} 상자 순서 바꾸기"><i></i></button>${C[k]}</div>`).join('')}
