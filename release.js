@@ -17,5 +17,6 @@ fs.writeFileSync('CHANGELOG.md', `# 바뀐 내역\n\n## v${version} (${day})\n\n
 git('add', '-A');
 git('-c', 'user.name=lovet0713-sys', '-c', 'user.email=292686745+lovet0713-sys@users.noreply.github.com', 'commit', '-q', '-m', `v${version}: ${notes[0]}\n\nCo-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`);
 git('tag', 'v' + version);
-git('push', '-q', 'origin', 'main', 'v' + version);
+git('push', '-q', 'origin', 'main');
+git('push', '-q', 'origin', 'v' + version); // 태그는 따로 올려야 자동 빌드가 확실히 시작된다
 console.log('v' + version + ' 올림');
