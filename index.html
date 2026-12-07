@@ -70,10 +70,10 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 .due.late{color:var(--accent)}
 .cmp{display:grid;grid-template-columns:22px 1fr 1fr;gap:6px}
 .cmp .hd{font-size:12px;font-weight:700;text-align:center;color:var(--muted);padding-bottom:4px}
-.cmp .col{position:relative;height:672px;border-radius:8px;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 56px);border-bottom:1px solid var(--line)}
-.cmp .hrs{position:relative;height:672px}
+.cmp .col{position:relative;height:960px;border-radius:8px;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 80px);border-bottom:1px solid var(--line)}
+.cmp .hrs{position:relative;height:960px}
 .cmp .hrs span{position:absolute;right:0;font-size:10px;color:var(--muted)}
-.blk{position:absolute;left:2px;right:2px;border-radius:6px;background:var(--c);color:#fff;font-size:10px;line-height:1.25;padding:1px 5px;overflow:hidden;text-align:left;white-space:nowrap;text-overflow:ellipsis}
+.blk{position:absolute;border-radius:5px;box-shadow:0 0 0 1px var(--card);background:var(--c);color:#fff;font-size:10px;line-height:1.25;padding:1px 5px;overflow:hidden;text-align:left;white-space:normal;word-break:break-all}
 .blk.plan{opacity:.72}
 .cmprow{display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:center;font-size:12px;margin:8px 0}
 .cmprow .bar{height:7px;margin:2px 0}
@@ -88,7 +88,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.7.1';
+const APP_VERSION='0.7.2';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -447,19 +447,23 @@ function rangeDates(){const t=pdate(today());let a,b;if(range==='week'){const of
 function rangeStats(){const[a,b]=rangeDates(),es=S.entries.filter(e=>e.date>=a&&e.date<=b),ts=S.todos.filter(t=>t.date>=a&&t.date<=b),by=sumByEngine(es);
  return{a,b,es,ts,by,tot:Object.values(by).reduce((x,y)=>x+y,0),days:new Set(es.map(e=>e.date)).size}}
 /* ---------- 계획과 실제 비교 (하루는 새벽 4시부터) ---------- */
-let cmpDate=null;const CH=672;
+let cmpDate=null;const CH=960,MINB=20; // 한 시간에 40px. 짧은 블록도 글씨가 보이도록 최소 20분 높이로 그린다
 const offMin=(dt,d)=>Math.round((new Date(dt)-atOn(d,pad(DAY_START)+':00'))/60000);
-function blk(a,b,engine,text,attr,cls){a=Math.max(0,a);b=Math.min(1440,b);if(b<=a)return'';const g=eng(engine),h=Math.max(3,(b-a)/1440*CH);
- return`<button class="blk ${cls||''}" ${attr} style="--c:${g.color};top:${a/1440*CH}px;height:${h}px" aria-label="${esc(g.name)} ${esc(text)} ${fmtMin(b-a)}">${h>=13?`<b>${g.id}</b> ${esc(text)}`:''}</button>`}
+/* 시간이 겹치는 블록은 구글 캘린더처럼 칸을 나눠 나란히 놓는다 */
+function layBlocks(list){const out=[];let cl=[],end=-1;list=list.map(x=>Object.assign(x,{a:Math.max(0,x.a),b:Math.min(1440,x.b)})).filter(x=>x.b>x.a).map(x=>Object.assign(x,{v:Math.max(x.b,x.a+MINB)})).sort((x,y)=>x.a-y.a||y.v-x.v);
+ const flush=()=>{const cols=[];for(const it of cl){let c=cols.findIndex(e=>e<=it.a);if(c<0){c=cols.length;cols.push(0)}cols[c]=it.v;it.col=c}cl.forEach(it=>it.n=cols.length);out.push(...cl);cl=[]};
+ for(const it of list){if(cl.length&&it.a>=end){flush();end=-1}cl.push(it);end=Math.max(end,it.v)}if(cl.length)flush();return out}
+function blk(x,cls){const g=eng(x.engine),h=(x.v-x.a)/1440*CH-1,w=100/x.n;
+ return`<button class="blk ${cls||''}" ${x.attr} style="--c:${g.color};top:${x.a/1440*CH}px;height:${h}px;left:calc(${x.col*w}% + 1px);width:calc(${w}% - 2px)" aria-label="${esc(g.name)} ${esc(x.text)} ${fmtMin(x.b-x.a)}"><b>${g.id}</b> ${esc(x.text)}</button>`}
 const planMin=(p,d)=>[offMin(atOn(d,p.start),d),offMin(atOn(d,p.end),d)];
 function cmpHtml(){const d=cmpDate||today(),t=pdate(d),es=entriesOf(d),ps=S.plans.filter(p=>p.date===d),aby=sumByEngine(es.filter(e=>e.start)),pby={};
  ps.forEach(p=>{const[a,b]=planMin(p,d);pby[p.engine]=(pby[p.engine]||0)+Math.max(0,b-a)});
  const mx=Math.max(1,...Object.values(pby),...Object.values(aby)),un=es.filter(e=>!e.start).length,pt=Object.values(pby).reduce((x,y)=>x+y,0),at=Object.values(aby).reduce((x,y)=>x+y,0);
  return`<div class="card"><div class="row" style="margin-bottom:8px"><button class="btn plain" data-cshift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>계획과 실제</b><br><span class="muted">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일${d===today()?' · 오늘':''}</span></div><button class="btn plain" data-cshift="1" aria-label="다음 날">▶</button></div>
  <div class="cmp"><span></span><div class="hd">계획 ${pt?fmtMin(pt):''}</div><div class="hd">실제 ${at?fmtMin(at):''}</div>
- <div class="hrs" aria-hidden="true">${[...Array(13)].map((_,i)=>`<span style="top:${i*56-(i?7:0)-(i===12?7:0)}px">${pad((DAY_START+i*2)%24)}</span>`).join('')}</div>
- <div class="col">${ps.map(p=>{const[a,b]=planMin(p,d);return blk(a,b,p.engine,p.text,`data-plan="${p.id}"`,'plan')}).join('')}</div>
- <div class="col">${es.filter(e=>e.start).map(e=>blk(offMin(e.start,d),offMin(e.end,d),e.engine,e.text,`data-edit="${e.id}"`)).join('')}</div></div>
+ <div class="hrs" aria-hidden="true">${[...Array(13)].map((_,i)=>`<span style="top:${i*80-(i?7:0)-(i===12?7:0)}px">${pad((DAY_START+i*2)%24)}</span>`).join('')}</div>
+ <div class="col">${layBlocks(ps.map(p=>{const[a,b]=planMin(p,d);return{a,b,engine:p.engine,text:p.text,attr:`data-plan="${p.id}"`}})).map(x=>blk(x,'plan')).join('')}</div>
+ <div class="col">${layBlocks(es.filter(e=>e.start).map(e=>({a:offMin(e.start,d),b:offMin(e.end,d),engine:e.engine,text:e.text,attr:`data-edit="${e.id}"`}))).map(x=>blk(x)).join('')}</div></div>
  ${un?`<p class="muted" style="margin-top:6px">시간이 비어 있어 표에 못 넣은 기록 ${un}건</p>`:''}
  <div style="margin-top:10px">${engines().filter(e=>pby[e.id]||aby[e.id]).map(e=>{const p=pby[e.id]||0,a=aby[e.id]||0,df=a-p;return`<div class="cmprow"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div><div class="bar"><i style="--c:${e.color};opacity:.45;width:${p/mx*100}%"></i></div><div class="bar"><i style="--c:${e.color};width:${a/mx*100}%"></i></div><span class="muted" style="font-size:11px">계획 ${p?fmtMin(p):'없음'} · 실제 ${a?fmtMin(a):'없음'}${p&&df?` · ${df>0?'+':'−'}${fmtMin(Math.abs(df))}`:''}</span></div></div>`}).join('')||'<p class="muted">이 날의 계획과 기록이 없어요.</p>'}</div>
  <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn ghost" data-act="importcal">캘린더에서 가져오기</button><button class="btn ghost" data-act="addplan">계획 추가</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn plain" data-act="copyplan">전날 계획 가져오기</button>':''}<span class="grow"></span><span class="muted">블록을 누르면 고쳐요</span></div></div>`}
