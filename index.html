@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#E8795A">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Lynn Log</title>
+<style>
+:root{--bg:#FBF7F0;--card:#fff;--ink:#2B2A28;--muted:#8A857C;--line:#ECE5D8;--accent:#E8795A;--accent-ink:#fff;--soft:#FFF1EA}
+@media (prefers-color-scheme:dark){:root{--bg:#1C1B1A;--card:#272523;--ink:#F1EDE6;--muted:#A39C90;--line:#3A3733;--soft:#3A2A24}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;font-size:16px;line-height:1.5}
+body{padding:calc(12px + env(safe-area-inset-top)) 14px calc(84px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+h1,h2,h3,p{margin:0}
+h2{font-size:15px;margin-bottom:10px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted);font-size:13px}
+.hero{display:flex;gap:12px;align-items:center}
+.hero svg{flex:none;width:84px;height:84px}
+.hero .date{font-size:20px;font-weight:700}
+.quote{font-size:14px;margin-top:4px}
+.cheer{font-size:13px;color:var(--accent);margin-top:2px;font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px;min-height:36px}
+.chip.on{color:#fff;border-color:transparent;background:var(--c,var(--accent))}
+textarea,input[type=text],input[type=time],input[type=search],select{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+textarea{min-height:76px;resize:vertical}
+.mic{width:64px;height:64px;border-radius:50%;background:var(--accent);color:#fff;font-size:26px;flex:none;display:grid;place-items:center;box-shadow:0 4px 14px rgba(232,121,90,.4)}
+.mic.live{animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.1);box-shadow:0 0 0 12px rgba(232,121,90,.15)}}
+@media (prefers-reduced-motion:reduce){.mic.live{animation:none;outline:4px solid var(--soft)}}
+.btn{padding:10px 16px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:700;min-height:44px}
+.btn.ghost{background:var(--soft);color:var(--accent)}
+.btn.plain{background:none;color:var(--muted);font-weight:500;padding:10px 8px}
+.bar{height:10px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--c,var(--accent));border-radius:999px}
+.entry{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);width:100%;text-align:left}
+.entry:first-of-type{border-top:0}
+.tag{flex:none;align-self:flex-start;font-size:11px;font-weight:700;color:#fff;background:var(--c);border-radius:8px;padding:3px 7px;margin-top:2px}
+.time{font-size:12px;color:var(--muted)}
+.todo{display:flex;gap:10px;align-items:center;padding:7px 0}
+.todo input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.todo.done span{text-decoration:line-through;color:var(--muted)}
+.banner{background:var(--soft);border-color:transparent}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:10px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:140px;padding:10px 0 12px;font-size:12px;color:var(--muted);display:grid;gap:2px;justify-items:center}
+nav button b{font-size:20px;font-weight:400}
+nav button.on{color:var(--accent);font-weight:700}
+dialog{border:0;border-radius:18px;padding:16px;width:min(92vw,480px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
+#toast.show{opacity:1}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stat b{display:block;font-size:20px}
+.erow{display:grid;grid-template-columns:72px 1fr 84px;gap:8px;align-items:center;font-size:13px;margin:7px 0}
+.erow span:last-child{text-align:right;color:var(--muted)}
+</style>
+</head>
+<body>
+<main id="view"></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+/* ---------- 기본 도구 ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>dstr(new Date());
+const hm=iso=>{const d=new Date(iso);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const fmtMin=m=>m==null?'시간 미정':m<60?m+'분':Math.floor(m/60)+'시간'+(m%60?' '+m%60+'분':'');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const WD=['일','월','화','수','목','금','토'];
+const pdate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=pdate(s);d.setDate(d.getDate()+n);return dstr(d)};
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2600)}
+
+/* ---------- 저장 (기기 안 IndexedDB) ---------- */
+const dbp=new Promise((res,rej)=>{const r=indexedDB.open('lynnlog',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const idb=async(mode,fn)=>{const d=await dbp;return new Promise((res,rej)=>{const tx=d.transaction('kv',mode);const q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)})};
+const kget=k=>idb('readonly',s=>s.get(k)),kset=(k,v)=>idb('readwrite',s=>s.put(v,k)),kdel=k=>idb('readwrite',s=>s.delete(k));
+
+const DEFAULT_ENGINES=[
+ {id:'DE',name:'연구',desc:'논문·학위·연구',color:'#5B7FD6',on:true,kw:['논문','연구','학위','박사','문헌','분석','통계','세미나','지도교수','초록','데이터']},
+ {id:'TE',name:'과외',desc:'수업·수업 준비',color:'#D99A1F',on:true,kw:['과외','수업','학생','학부모','교재','진도','숙제','시범']},
+ {id:'BE',name:'사업',desc:'LynnBiz·사업',color:'#C7609B',on:true,kw:['사업','비즈','고객','상품','마케팅','퍼펙트','플로우','영업']},
+ {id:'SE',name:'시스템',desc:'AI·시스템 정비',color:'#7A6AD8',on:true,kw:['시스템','클로드','지피티','gpt','claude','옵시디언','자동화','온톨로지','볼트','앱','ai','린로그','설정']},
+ {id:'LE',name:'생활',desc:'생활·행정·가계부',color:'#3F9C98',on:true,kw:['빨래','청소','장보기','가계부','행정','은행','요리','설거지','병원','이동','출근','서류','택배','정리']},
+ {id:'RE',name:'회복',desc:'휴식·운동·식사',color:'#5FA85F',on:true,kw:['휴식','쉬었','쉼','쉬는','낮잠','잠','산책','운동','식사','밥','점심','저녁 먹','아침 먹','명상','샤워','커피','스트레칭']},
+ {id:'EE',name:'영어',desc:'영어·토익',color:'#D9734E',on:false,kw:['영어','토익','단어','리스닝','회화']}
+];
+let S={entries:[],todos:[],days:{},ongoing:null,settings:{engines:DEFAULT_ENGINES,reviewTime:'22:30',autoVoice:true}};
+const save=()=>kset('state',S).catch(()=>toast('저장에 실패했어요. 저장 공간을 확인해 주세요.'));
+const engines=()=>S.settings.engines.filter(e=>e.on);
+const eng=id=>S.settings.engines.find(e=>e.id===id)||{id,name:id,color:'#999'};
+const day=d=>S.days[d]||(S.days[d]={condition:null,review:{focus:'',insight:'',next:''},reviewedAt:null});
+const entriesOf=d=>S.entries.filter(e=>e.date===d).sort((a,b)=>(a.start||a.end).localeCompare(b.start||b.end));
+const todosOf=d=>S.todos.filter(t=>t.date===d);
+function sumByEngine(list){const o={};for(const e of list)if(e.minutes)o[e.engine]=(o[e.engine]||0)+e.minutes;return o}
+
+/* ---------- 말한 내용에서 시간 읽기 ---------- */
+const KNUM={한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8,아홉:9,열:10};
+function normNum(t){return t.replace(/(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*시간/g,(m,k)=>KNUM[k]+'시간')
+ .replace(/(이|삼|사|오)?십\s*(오)?\s*분/g,(m,a,b)=>((({이:2,삼:3,사:4,오:5})[a]||1)*10+(b?5:0))+'분').replace(/반\s*시간/g,'30분')}
+function atClock(ampm,h,min,ref){const mk=H=>{const d=new Date(ref);d.setHours(H,min,0,0);return d};const c=[];
+ if(ampm==='오후')c.push(mk(h<12?h+12:h));else if(ampm==='오전')c.push(mk(h%12));else{c.push(mk(h));if(h<12)c.push(mk(h+12))}
+ const ok=c.filter(d=>d<=ref).sort((a,b)=>b-a);return ok[0]||c[0]}
+function parseTime(raw,now){const t=normNum(raw);const C='(오전|오후)?\\s*(\\d{1,2})\\s*시\\s*(?:(\\d{1,2})\\s*분|(반))?';
+ let m=t.match(new RegExp(C+'\\s*부터\\s*'+C+'\\s*까지'));
+ if(m){const e=atClock(m[5]||m[1],+m[6],m[7]?+m[7]:m[8]?30:0,now),s=atClock(m[1],+m[2],m[3]?+m[3]:m[4]?30:0,e);if(s<e)return{start:s,end:e}}
+ m=t.match(new RegExp(C+'\\s*부터'));
+ if(m){const s=atClock(m[1],+m[2],m[3]?+m[3]:m[4]?30:0,now);if(s<now)return{start:s,end:now}}
+ let mins=0;const h=t.match(/(\d+(?:\.\d+)?)\s*시간(\s*반)?/);if(h)mins+=Math.round(parseFloat(h[1])*60)+(h[2]?30:0);
+ const mm=t.match(/(\d+)\s*분/);if(mm)mins+=+mm[1];
+ if(mins>0&&mins<=960)return{start:new Date(now-mins*60000),end:now};
+ return null}
+function classify(text){const t=text.toLowerCase();let best=null,score=0;
+ for(const e of engines()){const s=e.kw.reduce((n,k)=>n+(t.includes(k)?1:0),0);if(s>score){score=s;best=e.id}}return best}
+
+/* ---------- 기록 만들기 ---------- */
+let picked=null,usedVoice=false,pendingPhotos=[];
+function makeEntry(text,engine,start,end,est){const mins=start?Math.max(1,Math.round((end-start)/60000)):null;
+ return{id:uid(),date:dstr(end),start:start?start.toISOString():null,end:end.toISOString(),minutes:mins,estimated:!!est,engine,text,source:usedVoice?'voice':'text',photos:pendingPhotos.map(p=>p.id),created:new Date().toISOString()}}
+async function submit(){const text=$('#txt').value.trim();if(!text&&!pendingPhotos.length)return toast('내용을 말하거나 적어 주세요.');
+ const td=text.match(/^(할\s*일|투두|todo)\s*[:,]?\s*(.+)/i);
+ if(td){addTodo(td[2]);resetComposer();return}
+ const now=new Date(),e=picked||classify(text)||'LE',p=parseTime(text,now);
+ if(!p&&!S.ongoing&&/시작/.test(text)){
+  S.ongoing={start:now.toISOString(),engine:e,text:text.replace(/\s*(을|를)?\s*시작\S*\s*$/,'').trim()||text};
+  await save();resetComposer();toast('시간 측정을 시작했어요. 끝나면 "끝"이라고 말해 주세요.');return}
+ let start=null,end=now,etext=text||'사진 기록',eeng=e,est=false;
+ if(p){start=p.start;end=p.end}
+ else if(S.ongoing){start=new Date(S.ongoing.start);
+  if(text.length<=15&&/(끝|마쳤|마침|완료|종료)/.test(text)){etext=S.ongoing.text;eeng=picked||S.ongoing.engine}
+  S.ongoing=null}
+ else{const prev=entriesOf(today()).filter(x=>new Date(x.end)<now).pop();
+  if(prev&&now-new Date(prev.end)<=180*60000){start=new Date(prev.end);est=true}}
+ for(const ph of pendingPhotos)await kset('photo:'+ph.id,ph.data);
+ const en=makeEntry(etext,eeng,start,end,est);S.entries.push(en);await save();resetComposer();
+ toast(`${eng(eeng).name} · ${fmtMin(en.minutes)} 기록했어요.`)}
+function finishOngoing(){$('#txt').value='끝';submit()}
+function resetComposer(){picked=null;usedVoice=false;pendingPhotos=[];render()}
+function addTodo(text,date){text=(text||'').trim();if(!text)return;S.todos.push({id:uid(),date:date||today(),text,engine:classify(text),done:false,doneAt:null});save();toast('할 일을 추가했어요.')}
+
+/* ---------- 음성 ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false;
+function micUI(){const b=$('#mic');if(b){b.classList.toggle('live',listening);b.setAttribute('aria-label',listening?'음성 입력 멈추기':'음성으로 기록하기')}const h=$('#michint');if(h)h.textContent=listening?'듣고 있어요…':'눌러서 말하기'}
+function toggleMic(silent){if(!SR){if(!silent)toast('이 브라우저는 음성 인식을 지원하지 않아요. 키보드의 마이크를 써 주세요.');return}
+ if(listening){rec.stop();return}
+ rec=new SR();rec.lang='ko-KR';rec.interimResults=true;rec.continuous=false;const base=$('#txt').value;
+ rec.onresult=ev=>{let s='';for(const r of ev.results)s+=r[0].transcript;const el=$('#txt');if(el){el.value=(base?base+' ':'')+s;usedVoice=true;autoPick()}};
+ rec.onstart=()=>{listening=true;micUI()};rec.onend=()=>{listening=false;micUI()};
+ rec.onerror=ev=>{listening=false;micUI();if(!silent&&ev.error==='not-allowed')toast('마이크 권한을 허용해 주세요.')};
+ try{rec.start()}catch(e){}}
+function autoPick(){if(picked)return;const c=classify($('#txt').value);document.querySelectorAll('#engchips .chip').forEach(b=>b.classList.toggle('on',b.dataset.e===c))}
+
+/* ---------- 사진 ---------- */
+function addPhoto(file){if(!file)return;const img=new Image();img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');
+ c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ pendingPhotos.push({id:uid(),data:c.toDataURL('image/jpeg',.8)});URL.revokeObjectURL(img.src);
+ $('#pthumbs').innerHTML=pendingPhotos.map(p=>`<img src="${p.data}" alt="첨부 사진">`).join('')};img.src=URL.createObjectURL(file)}
+
+/* ---------- 캐릭터·격언 ---------- */
+const QUOTES=['천 리 길도 한 걸음부터.','시작이 반이다.','티끌 모아 태산.','낙숫물이 댓돌을 뚫는다.','급할수록 돌아가라.','뜻이 있는 곳에 길이 있다.','첫술에 배부르랴.','공든 탑이 무너지랴.','구슬이 서 말이라도 꿰어야 보배.','고생 끝에 낙이 온다.','하늘은 스스로 돕는 자를 돕는다.','가는 말이 고와야 오는 말이 곱다.','우물을 파도 한 우물을 파라.','쇠뿔도 단김에 빼라.','돌다리도 두들겨 보고 건너라.','열 번 찍어 안 넘어가는 나무 없다.','백 번 듣는 것이 한 번 보는 것만 못하다.','비 온 뒤에 땅이 굳어진다.','지성이면 감천이다.','느릿느릿 걸어도 황소걸음.'];
+function quoteOf(d){const t=pdate(d);const n=Math.floor((t-new Date(t.getFullYear(),0,0))/864e5);return QUOTES[n%QUOTES.length]}
+function cheer(n,prog,cond){if(cond===1)return'컨디션이 낮은 날이에요. 10분만 착수해도 오늘은 성공이에요.';if(!n)return'첫 기록 하나면 충분해요. 지금 한 일을 말해 주세요.';
+ if(prog>=1)return'오늘 할 일을 모두 끝냈어요. 정말 잘했어요!';if(prog>=.5)return'절반을 넘었어요. 이 흐름 그대로 가요.';return n>=5?'꼼꼼하게 기록하고 있어요. 저녁에 같이 돌아봐요.':'좋아요, 기록이 쌓이고 있어요.'}
+function mascot(mood){const eyes={sleep:'<path d="M33 52q5 4 10 0M57 52q5 4 10 0" fill="none" stroke="#2B2A28" stroke-width="3" stroke-linecap="round"/>',
+ smile:'<circle cx="38" cy="52" r="4" fill="#2B2A28"/><circle cx="62" cy="52" r="4" fill="#2B2A28"/>',
+ happy:'<path d="M33 54q5-7 10 0M57 54q5-7 10 0" fill="none" stroke="#2B2A28" stroke-width="3" stroke-linecap="round"/>'}[mood==='star'?'happy':mood];
+ const mouth=mood==='sleep'?'<circle cx="50" cy="64" r="2.5" fill="#2B2A28"/>':mood==='smile'?'<path d="M44 62q6 6 12 0" fill="none" stroke="#2B2A28" stroke-width="3" stroke-linecap="round"/>':'<path d="M42 61q8 12 16 0z" fill="#2B2A28"/>';
+ return`<svg viewBox="0 0 100 100" role="img" aria-label="린로그 캐릭터 모아"><path d="M50 26q-2-12 8-18q8 8-2 16" fill="#6DB56D"/><path d="M50 26q-10-8-18-2q6 8 16 4" fill="#8CCB7E"/>
+ <ellipse cx="50" cy="60" rx="38" ry="32" fill="#FFE9D6" stroke="#E8795A" stroke-width="3"/><ellipse cx="27" cy="62" rx="6" ry="4" fill="#F7B7A3" opacity=".8"/><ellipse cx="73" cy="62" rx="6" ry="4" fill="#F7B7A3" opacity=".8"/>
+ ${eyes}${mouth}${mood==='star'?'<path d="M84 22l2.5 6 6 .6-4.6 4 1.4 6-5.3-3.2-5.3 3.2 1.4-6-4.6-4 6-.6z" fill="#F2B632"/>':''}</svg>`}
+
+/* ---------- 화면 ---------- */
+let tab='today',viewDate=today(),range='week',query='';
+function render(){const v=$('#view');
+ $('#nav').innerHTML=[['today','●','오늘'],['review','☾','회고'],['stats','▤','통계'],['settings','⚙','설정']].map(([k,i,l])=>`<button class="${tab===k?'on':''}" data-tab="${k}" ${tab===k?'aria-current="page"':''}><b aria-hidden="true">${i}</b>${l}</button>`).join('');
+ v.innerHTML={today:vToday,review:vReview,stats:vStats,settings:vSettings}[tab]();micUI();if(tab==='today'&&S.ongoing)tick()}
+function progOf(d){const t=todosOf(d);return t.length?t.filter(x=>x.done).length/t.length:0}
+function entryHtml(e){const g=eng(e.engine);return`<button class="entry" data-edit="${e.id}"><span class="tag" style="--c:${g.color}">${esc(g.id)}</span><span class="grow"><span class="time">${e.start?hm(e.start)+'–':''}${hm(e.end)} · ${e.estimated?'약 ':''}${fmtMin(e.minutes)}${e.minutes==null?' · 눌러서 입력':''}${e.photos&&e.photos.length?' · 사진 '+e.photos.length:''}</span><br>${esc(e.text)}</span></button>`}
+function todoHtml(t){return`<label class="todo ${t.done?'done':''}" style="margin:0;color:inherit;font-size:15px"><input type="checkbox" data-todo="${t.id}" ${t.done?'checked':''}><span class="grow">${esc(t.text)}</span><button class="btn plain" data-deltodo="${t.id}" aria-label="할 일 삭제">✕</button></label>`}
+function vToday(){const d=today(),dt=new Date(),es=entriesOf(d),ts=todosOf(d),pr=progOf(d),dy=day(d);
+ const mood=!es.length&&!ts.length?'sleep':pr>=1&&ts.length?'star':pr>=.5?'happy':'smile';
+ const late=`${pad(dt.getHours())}:${pad(dt.getMinutes())}`>=S.settings.reviewTime&&!dy.reviewedAt;
+ return`<div class="card hero">${mascot(mood)}<div class="grow"><div class="date">${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</div><p class="quote">“${quoteOf(d)}”</p><p class="cheer">${cheer(es.length,pr,dy.condition)}</p></div></div>
+ ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
+ ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
+ <div class="card"><div class="row"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기"><span aria-hidden="true">🎤</span></button><div class="grow"><textarea id="txt" placeholder="방금 한 일을 말하거나 적어요. 예) 논문 읽기 1시간 했어" aria-label="기록 내용"></textarea></div></div>
+ <p class="muted" id="michint" style="margin:4px 0 8px">눌러서 말하기</p>
+ <div class="chips" id="engchips">${engines().map(e=>`<button class="chip" data-e="${e.id}" style="--c:${e.color}" title="${esc(e.desc)}">${e.id} ${esc(e.name)}</button>`).join('')}</div>
+ <div class="thumbs" id="pthumbs"></div>
+ <div class="row" style="margin-top:10px"><label class="btn ghost" style="margin:0;font-size:15px">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
+ <div class="card"><h2>오늘 컨디션</h2><div class="chips">${[[1,'낮음'],[2,'보통'],[3,'좋음']].map(([n,l])=>`<button class="chip ${dy.condition===n?'on':''}" data-cond="${n}">${l}</button>`).join('')}</div></div>
+ <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">할 일</h2><span class="muted">${ts.filter(t=>t.done).length}/${ts.length} · ${Math.round(pr*100)}%</span></div>
+ <div class="bar" role="progressbar" aria-valuenow="${Math.round(pr*100)}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><i style="width:${pr*100}%"></i></div>
+ <div style="margin-top:8px">${ts.map(todoHtml).join('')}</div>
+ <form class="row" id="todoform" style="margin-top:8px"><input type="text" id="todotxt" placeholder="할 일 추가" aria-label="할 일 추가" class="grow"><button class="btn ghost">추가</button></form></div>
+ <div class="card"><h2>오늘의 기록</h2>${es.length?es.slice().reverse().map(entryHtml).join(''):'<p class="muted">아직 기록이 없어요.</p>'}</div>`}
+function feedback(d){const es=entriesOf(d),by=sumByEngine(es),tot=Object.values(by).reduce((a,b)=>a+b,0),ts=todosOf(d),dy=day(d),out=[];
+ if(!es.length)return['기록이 없는 날이에요. 내일은 한 건만 남겨 봐요.'];
+ const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
+ out.push(`기록된 시간은 ${fmtMin(tot)}이고, 가장 많이 쓴 곳은 ${top?eng(top[0]).name+' '+fmtMin(top[1]):'아직 없음'}이에요.`);
+ if(!by.RE)out.push('회복 기록이 없어요. 회복은 다른 모든 엔진의 기반이에요.');
+ if(!by.DE)out.push('연구 시간이 기록되지 않았어요. 내일은 10분 착수부터 해 봐요.');
+ if(ts.length)out.push(`할 일 ${ts.length}개 중 ${ts.filter(t=>t.done).length}개를 끝냈어요.`);
+ const un=es.filter(e=>e.minutes==null).length;if(un)out.push(`시간이 비어 있는 기록이 ${un}건 있어요. 눌러서 채울 수 있어요.`);
+ if(dy.condition===1&&tot>=240)out.push('컨디션이 낮은 날인데도 많이 움직였어요. 내일은 강도를 낮춰도 괜찮아요.');
+ return out}
+function engineBars(by){const max=Math.max(1,...Object.values(by));return engines().filter(e=>by[e.id]).map(e=>`<div class="erow"><span>${e.id} ${esc(e.name)}</span><div class="bar"><i style="--c:${e.color};width:${by[e.id]/max*100}%"></i></div><span>${fmtMin(by[e.id])}</span></div>`).join('')||'<p class="muted">측정된 시간이 없어요.</p>'}
+function vReview(){const d=viewDate,t=pdate(d),es=entriesOf(d),ts=todosOf(d),dy=day(d),left=ts.filter(x=>!x.done);
+ return`<div class="card row"><button class="btn plain" data-shift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일</b>${d===today()?' <span class="muted">오늘</span>':''}</div><button class="btn plain" data-shift="1" aria-label="다음 날" ${d>=today()?'disabled':''}>▶</button></div>
+ <div class="card"><h2>오늘의 피드백</h2>${feedback(d).map(x=>`<p style="margin-bottom:6px">${esc(x)}</p>`).join('')}</div>
+ <div class="card"><h2>엔진별 시간</h2>${engineBars(sumByEngine(es))}</div>
+ <div class="card"><h2>기록 ${es.length}건</h2>${es.map(entryHtml).join('')||'<p class="muted">기록이 없어요.</p>'}</div>
+ ${left.length?`<div class="card"><h2>끝내지 못한 일 ${left.length}개</h2>${left.map(x=>`<p>· ${esc(x.text)}</p>`).join('')}<button class="btn ghost" data-act="carry" style="margin-top:10px">내일로 넘기기</button></div>`:''}
+ <div class="card"><h2>돌아보기</h2>
+ <label for="rv1">오늘의 의미 — 무엇에 집중한 하루였나요?</label><textarea id="rv1">${esc(dy.review.focus)}</textarea>
+ <label for="rv2">알게 된 것</label><textarea id="rv2">${esc(dy.review.insight)}</textarea>
+ <label for="rv3">내일 한 가지</label><textarea id="rv3">${esc(dy.review.next)}</textarea>
+ <div class="row" style="margin-top:10px"><button class="btn" data-act="savereview">회고 저장</button><button class="btn ghost" data-act="exportday">옵시디언용 내보내기</button></div>
+ ${dy.reviewedAt?`<p class="muted" style="margin-top:8px">${hm(dy.reviewedAt)}에 저장했어요.</p>`:''}</div>`}
+function rangeDates(){const t=pdate(today());let a,b;if(range==='week'){const off=(t.getDay()+6)%7;a=addDays(today(),-off);b=addDays(a,6)}else{a=dstr(new Date(t.getFullYear(),t.getMonth(),1));b=dstr(new Date(t.getFullYear(),t.getMonth()+1,0))}return[a,b]}
+function rangeStats(){const[a,b]=rangeDates(),es=S.entries.filter(e=>e.date>=a&&e.date<=b),ts=S.todos.filter(t=>t.date>=a&&t.date<=b),by=sumByEngine(es);
+ return{a,b,es,ts,by,tot:Object.values(by).reduce((x,y)=>x+y,0),days:new Set(es.map(e=>e.date)).size}}
+function vStats(){const r=rangeStats(),rate=r.ts.length?Math.round(r.ts.filter(t=>t.done).length/r.ts.length*100):0;
+ const hits=query?S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50):[];
+ return`<div class="card"><div class="chips" style="margin-bottom:12px"><button class="chip ${range==='week'?'on':''}" data-range="week">이번 주</button><button class="chip ${range==='month'?'on':''}" data-range="month">이번 달</button><span class="grow"></span><span class="muted" style="align-self:center">${r.a.slice(5)} ~ ${r.b.slice(5)}</span></div>
+ <div class="stat"><div><b>${r.days}일</b><span class="muted">기록한 날</span></div><div><b>${fmtMin(r.tot)}</b><span class="muted">측정된 시간</span></div><div><b>${rate}%</b><span class="muted">할 일 완료</span></div></div></div>
+ <div class="card"><h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn ghost" data-act="exportrange" style="margin-top:10px">요약 내보내기</button></div>
+ <div class="card"><h2>기록 검색</h2><input type="search" id="q" placeholder="찾을 말" aria-label="기록 검색" value="${esc(query)}">
+ <div id="hits">${hitsHtml(hits)}</div></div>`}
+function hitsHtml(hits){return query?(hits.length?hits.map(e=>`<p class="muted" style="margin-top:10px">${e.date}</p>${entryHtml(e)}`).join(''):'<p class="muted" style="margin-top:10px">찾은 기록이 없어요.</p>'):''}
+function vSettings(){return`<div class="card"><h2>엔진</h2>${S.settings.engines.map(e=>`<label class="todo" style="margin:0;color:inherit;font-size:15px"><input type="checkbox" data-eng="${e.id}" ${e.on?'checked':''}><span class="tag" style="--c:${e.color};margin:0">${e.id}</span><span class="grow">${esc(e.name)} <span class="muted">${esc(e.desc)}</span></span></label>`).join('')}</div>
+ <div class="card"><h2>저녁 회고</h2><label for="rt">돌아보기 안내 시각</label><input type="time" id="rt" value="${S.settings.reviewTime}">
+ <label class="todo" style="color:inherit;font-size:15px"><input type="checkbox" id="av" ${S.settings.autoVoice?'checked':''}><span>앱을 열면 바로 음성 입력 시작</span></label></div>
+ <div class="card"><h2>데이터</h2><p class="muted" style="margin-bottom:10px">기록은 이 휴대폰 안에만 저장돼요. 가끔 백업 파일을 내보내 두세요.</p>
+ <div class="row"><button class="btn ghost" data-act="backup">전체 백업</button><label class="btn ghost" style="margin:0;font-size:16px">백업 불러오기<input type="file" id="restore" accept="application/json" hidden></label></div>
+ <p class="muted" style="margin-top:10px">기록 ${S.entries.length}건 · 할 일 ${S.todos.length}개 · Google Calendar 읽기는 다음 단계에서 연결해요.</p></div>
+ <p class="muted" style="text-align:center">Lynn Log MVP 시제품 0.1</p>`}
+let tickT;function tick(){clearTimeout(tickT);const el=$('#tick');if(!el||!S.ongoing)return;el.textContent=fmtMin(Math.max(0,Math.round((Date.now()-new Date(S.ongoing.start))/60000)))+' 지남';tickT=setTimeout(tick,20000)}
+
+/* ---------- 기록 고치기 ---------- */
+async function openEdit(id){const e=S.entries.find(x=>x.id===id);if(!e)return;const d=$('#dlg');let imgs='';
+ for(const p of e.photos||[]){const data=await kget('photo:'+p);if(data)imgs+=`<img src="${data}" alt="기록 사진">`}
+ d.innerHTML=`<h2>기록 고치기</h2><label for="etext">내용</label><textarea id="etext">${esc(e.text)}</textarea>
+ <label for="eeng">엔진</label><select id="eeng">${S.settings.engines.map(g=>`<option value="${g.id}" ${g.id===e.engine?'selected':''}>${g.id} ${esc(g.name)}</option>`).join('')}</select>
+ <div class="row"><div class="grow"><label for="es">시작</label><input type="time" id="es" value="${e.start?hm(e.start):''}"></div><div class="grow"><label for="ee">끝</label><input type="time" id="ee" value="${hm(e.end)}"></div></div>
+ <div class="thumbs">${imgs}</div>
+ <div class="row" style="margin-top:14px"><button class="btn plain" data-act="delentry" data-id="${e.id}">삭제</button><span class="grow"></span><button class="btn plain" data-act="closedlg">취소</button><button class="btn" data-act="saveentry" data-id="${e.id}">저장</button></div>`;d.showModal()}
+function saveEntry(id){const e=S.entries.find(x=>x.id===id),set=(v)=>{if(!v)return null;const[h,m]=v.split(':').map(Number),d=pdate(e.date);d.setHours(h,m,0,0);return d};
+ const s=set($('#es').value),en=set($('#ee').value)||new Date(e.end);if(s&&s>=en)return toast('시작이 끝보다 늦어요.');
+ e.text=$('#etext').value.trim()||e.text;e.engine=$('#eeng').value;e.start=s?s.toISOString():null;e.end=en.toISOString();e.minutes=s?Math.round((en-s)/60000):null;e.estimated=false;
+ save();$('#dlg').close();render()}
+
+/* ---------- 내보내기 ---------- */
+function download(name,text,type){const f=new File([text],name,{type:type||'text/markdown'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})&&/Android|iPhone/i.test(navigator.userAgent)){navigator.share({files:[f],title:name}).catch(()=>{});return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const yEng=by=>Object.entries(by).map(([k,v])=>`  ${k}: ${v}`).join('\n')||'  {}';
+function dayMd(d){const es=entriesOf(d),ts=todosOf(d),dy=day(d),by=sumByEngine(es),tot=Object.values(by).reduce((a,b)=>a+b,0),t=pdate(d);
+ return`---
+title: "${d} Execution Log"
+document_type: "execution-log"
+date: ${d}
+weekday: "${WD[t.getDay()]}"
+source: "Lynn Log MVP 시제품"
+condition: ${dy.condition??'null'}
+total_minutes: ${tot}
+engine_minutes:
+${yEng(by)}
+todos_done: ${ts.filter(x=>x.done).length}
+todos_total: ${ts.length}
+reviewed: ${dy.reviewedAt?'true':'false'}
+tags:
+  - lynn-log
+  - execution-log
+---
+
+# ${d} ${WD[t.getDay()]}요일
+
+## 1. Execution Log
+
+${es.map(e=>`**${e.start?hm(e.start)+'–':''}${hm(e.end)} | ${e.engine} — ${e.minutes==null?'시간 미정':(e.estimated?'약 ':'')+fmtMin(e.minutes)}**  \n${e.text}`).join('\n\n')||'기록 없음'}
+
+## 2. 할 일
+
+${ts.map(x=>`- [${x.done?'x':' '}] ${x.text}`).join('\n')||'없음'}
+
+## 3. Review
+
+### 피드백
+${feedback(d).map(x=>'- '+x).join('\n')}
+
+### 오늘의 의미
+${dy.review.focus||''}
+
+### 알게 된 것
+${dy.review.insight||''}
+
+### 내일 한 가지
+${dy.review.next||''}
+`}
+function rangeMd(){const r=rangeStats(),label=range==='week'?'주간':'월간';
+ return`---
+title: "${r.a} ~ ${r.b} ${label} 요약"
+document_type: "review"
+review_unit: "${range==='week'?'weekly':'monthly'}"
+period_start: ${r.a}
+period_end: ${r.b}
+days_recorded: ${r.days}
+total_minutes: ${r.tot}
+engine_minutes:
+${yEng(r.by)}
+todos_done: ${r.ts.filter(x=>x.done).length}
+todos_total: ${r.ts.length}
+source: "Lynn Log MVP 시제품"
+tags:
+  - lynn-log
+  - review
+---
+
+# ${label} 요약 (${r.a} ~ ${r.b})
+
+- 기록한 날: ${r.days}일
+- 측정된 시간: ${fmtMin(r.tot)}
+${engines().filter(e=>r.by[e.id]).map(e=>`- ${e.id} ${e.name}: ${fmtMin(r.by[e.id])}`).join('\n')}
+`}
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset;
+ if(D.tab){tab=D.tab;if(tab==='review')viewDate=today();render();scrollTo(0,0)}
+ else if(D.act==='mic')toggleMic();
+ else if(D.act==='submit')submit();
+ else if(D.act==='finish')finishOngoing();
+ else if(D.e){picked=picked===D.e?null:D.e;document.querySelectorAll('#engchips .chip').forEach(c=>c.classList.toggle('on',c.dataset.e===picked));if(!picked)autoPick()}
+ else if(D.cond){const dy=day(today());dy.condition=dy.condition===+D.cond?null:+D.cond;save();const keep=$('#txt').value;render();$('#txt').value=keep}
+ else if(D.deltodo){ev.preventDefault();S.todos=S.todos.filter(t=>t.id!==D.deltodo);save();render()}
+ else if(D.edit)openEdit(D.edit);
+ else if(D.act==='closedlg')$('#dlg').close();
+ else if(D.act==='saveentry')saveEntry(D.id);
+ else if(D.act==='delentry'){if(confirm('이 기록을 삭제할까요?')){const e=S.entries.find(x=>x.id===D.id);for(const p of e.photos||[])kdel('photo:'+p);S.entries=S.entries.filter(x=>x.id!==D.id);save();$('#dlg').close();render()}}
+ else if(D.shift){viewDate=addDays(viewDate,+D.shift);render()}
+ else if(D.act==='savereview'){const dy=day(viewDate);dy.review={focus:$('#rv1').value.trim(),insight:$('#rv2').value.trim(),next:$('#rv3').value.trim()};dy.reviewedAt=new Date().toISOString();save();render();toast('회고를 저장했어요. 오늘도 수고했어요.')}
+ else if(D.act==='carry'){const nx=addDays(viewDate,1);todosOf(viewDate).filter(t=>!t.done).forEach(t=>{t.date=nx;t.carried=(t.carried||0)+1});save();render();toast('내일 할 일로 넘겼어요.')}
+ else if(D.act==='exportday')download(viewDate+'.md',dayMd(viewDate));
+ else if(D.act==='exportrange'){const r=rangeDates();download(`${r[0]}_${range==='week'?'weekly':'monthly'}_review.md`,rangeMd())}
+ else if(D.act==='backup')download(`lynnlog-backup-${today()}.json`,JSON.stringify(S),'application/json');
+ else if(D.range){range=D.range;render()}});
+document.addEventListener('change',ev=>{const t=ev.target;
+ if(t.dataset.todo){const x=S.todos.find(o=>o.id===t.dataset.todo);x.done=t.checked;x.doneAt=t.checked?new Date().toISOString():null;save();const keep=$('#txt')&&$('#txt').value;render();if(keep)$('#txt').value=keep}
+ else if(t.id==='photo')addPhoto(t.files[0]);
+ else if(t.dataset.eng){eng(t.dataset.eng).on=t.checked;save()}
+ else if(t.id==='rt'){S.settings.reviewTime=t.value||'22:30';save()}
+ else if(t.id==='av'){S.settings.autoVoice=t.checked;save()}
+ else if(t.id==='restore'&&t.files[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o.entries||!o.settings)throw 0;if(confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')){S=o;save();render();toast('백업을 불러왔어요.')}}).catch(()=>toast('백업 파일을 읽지 못했어요.'))}});
+document.addEventListener('input',ev=>{if(ev.target.id==='txt')autoPick();else if(ev.target.id==='q'){query=ev.target.value;$('#hits').innerHTML=hitsHtml(S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50))}});
+document.addEventListener('submit',ev=>{if(ev.target.id==='todoform'){ev.preventDefault();addTodo($('#todotxt').value);const keep=$('#txt').value;render();$('#txt').value=keep}});
+document.addEventListener('visibilitychange',()=>{const t=$('#txt');if(!document.hidden&&tab==='today'&&t&&!t.value&&!$('#dlg').open)render()});
+
+/* ---------- 시작 ---------- */
+(async()=>{try{const s=await kget('state');if(s){S=Object.assign(S,s);for(const d of DEFAULT_ENGINES)if(!S.settings.engines.some(e=>e.id===d.id))S.settings.engines.push(d)}}catch(e){toast('저장소를 열지 못했어요.')}
+ render();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if(S.settings.autoVoice)toggleMic(true)})();
+</script>
+</body>
+</html>
