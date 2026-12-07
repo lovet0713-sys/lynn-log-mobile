@@ -77,7 +77,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.5.1';
+const APP_VERSION='0.5.2';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -478,11 +478,14 @@ function download(name,text,type){exp={name,text,type:type||'text/markdown'};con
  <div class="row" style="margin-top:8px"><span class="grow"></span><button class="btn plain" data-act="closedlg">닫기</button></div>`;if(!d.open)d.showModal()}
 const expMsg=m=>{const e=$('#expmsg');if(e)e.textContent=m};
 async function expShare(){const{name,text}=exp;if(!navigator.share)return expMsg('이 기기에서는 공유를 쓸 수 없어요. 파일로 저장이나 내용 복사를 써 주세요.');
- // 크롬은 .md·.json 파일 공유를 막으므로 받아 주는 형식을 차례로 시도하고, 안 되면 글로 공유한다
- const tries=[new File([text],name,{type:'text/plain'}),new File([text],name+'.txt',{type:'text/plain'})];
- for(const f of tries){if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});return expMsg('공유 창으로 넘겼어요.'+(f.name!==name?' 파일 이름 끝의 .txt는 받은 뒤 지우면 돼요.':''))}catch(e){if(e.name==='AbortError')return expMsg('공유를 취소했어요.')}}}
- try{await navigator.share({title:name,text});expMsg('글로 공유했어요.')}catch(e){expMsg(e.name==='AbortError'?'공유를 취소했어요.':'공유하지 못했어요 ('+e.name+'). 파일로 저장이나 내용 복사를 써 주세요.')}}
-function expSave(){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exp.text],{type:exp.type}));a.download=exp.name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},10000);expMsg('저장을 요청했어요. 알림창이나 "내 파일 > 다운로드"에서 확인해 주세요. 보이지 않으면 공유하기를 써 주세요.')}catch(e){expMsg('저장하지 못했어요 ('+e.name+').')}}
+ // 한 번 누를 때 공유는 한 번만 부른다. 실패한 뒤 이어서 다시 부르면 브라우저가 막는다(NotAllowedError).
+ // 크롬은 .md·.json 파일 공유를 막으므로 처음엔 .txt 파일로, 그게 안 되면 다음 누름에서 글로 보낸다.
+ const f=new File([text],/.txt$/.test(name)?name:name+'.txt',{type:'text/plain'}),asFile=!exp.textOnly&&navigator.canShare&&navigator.canShare({files:[f]});
+ try{await navigator.share(asFile?{files:[f]}:{title:name,text});expMsg(asFile?'공유 창으로 넘겼어요. 파일 이름 끝의 .txt는 받은 뒤 지우면 돼요.':'글로 공유했어요.')}
+ catch(e){if(e.name==='AbortError')return expMsg('공유를 취소했어요.');
+  if(asFile){exp.textOnly=true;const b=document.querySelector('[data-act="expshare"]');if(b)b.textContent='글로 공유하기';expMsg('파일로는 공유하지 못했어요 ('+e.name+'). 위 버튼을 한 번 더 누르면 글로 공유해요.')}
+  else expMsg('공유하지 못했어요 ('+e.name+'). 내용 복사를 써 주세요.')}}
+function expSave(){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exp.text],{type:exp.type}));a.download=exp.name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},10000);expMsg('저장을 요청했어요. 화면에 lovet0713-sys.github.io에서 받는다는 안내가 뜨면 허용해 주세요. 파일은 "내 파일 > 다운로드"에 있어요.')}catch(e){expMsg('저장하지 못했어요 ('+e.name+').')}}
 async function expCopy(){try{await navigator.clipboard.writeText(exp.text);expMsg('복사했어요. 메모장이나 메일에 붙여 넣으면 돼요.')}catch(e){const t=document.createElement('textarea');t.value=exp.text;$('#dlg').appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();expMsg(ok?'복사했어요.':'복사하지 못했어요.')}}
 const yEng=by=>Object.entries(by).map(([k,v])=>`  ${k}: ${v}`).join('\n')||'  {}';
 function dayMd(d){const es=entriesOf(d),ts=todosOf(d),dy=day(d),by=sumByEngine(es),tot=Object.values(by).reduce((a,b)=>a+b,0),t=pdate(d);
