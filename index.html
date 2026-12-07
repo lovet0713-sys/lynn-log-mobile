@@ -146,6 +146,23 @@ textarea,input[type=text],input[type=time],input[type=search],select{background:
 #engchips .chip.on .cb{fill:url(#clit)}
 #engchips .chip.on .cr{opacity:0}
 #engchips .chip.on .cbg{filter:drop-shadow(0 0 9px rgba(253,224,184,.85)) drop-shadow(0 0 22px rgba(244,192,143,.55))}
+/* ===== v0.15: 작은 구름, 달 컨디션, 한지 공책 ===== */
+#engchips{gap:0 3px;padding:4px 0 2px}
+#engchips .chip{min-width:76px;padding:17px 11px 7px;font-family:'Gowun Batang',serif;font-size:12.5px;font-weight:700;letter-spacing:-.02em}
+#engchips .chip:nth-child(6n+2){margin-top:7px;min-width:80px}
+#engchips .chip:nth-child(6n+3){min-width:74px}
+#engchips .chip:nth-child(6n+4){margin-top:4px;min-width:84px}
+#engchips .chip:nth-child(6n+5){margin-top:-1px}
+#engchips .chip:nth-child(6n+6){margin-top:6px;min-width:78px}
+.cdot{width:5px;height:5px;margin-right:4px}
+.cbg{filter:drop-shadow(0 2px 3px rgba(var(--shadow),.28))}
+.moons{display:flex;justify-content:space-around;gap:8px}
+.moonbtn{display:grid;justify-items:center;gap:5px;padding:6px 14px;min-width:72px;font-size:13px;color:var(--muted);border-radius:14px}
+.moonbtn svg{width:44px;height:44px;opacity:.5;transition:opacity .2s,filter .2s,transform .2s}
+.moonbtn .mdark{fill:color-mix(in srgb,var(--ink) 16%,var(--card));stroke:color-mix(in srgb,var(--muted) 40%,transparent);stroke-width:.8}
+.moonbtn.on{color:var(--ink);font-weight:700}
+.moonbtn.on svg{opacity:1;transform:scale(1.08);filter:drop-shadow(0 0 7px rgba(253,224,184,.8)) drop-shadow(0 0 16px rgba(244,192,143,.45))}
+.diary{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09 .5' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .36 0 0 0 0 .2 0 0 0 7 -4.75'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23s)' opacity='.28'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .22' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .24 0 0 0 .2 -.055'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E"),radial-gradient(130% 90% at 50% 40%,transparent 60%,rgba(150,115,60,.13)),linear-gradient(90deg,transparent 34px,rgba(214,140,128,.75) 34px,rgba(214,140,128,.75) 35.5px,transparent 35.5px),repeating-linear-gradient(#F8F0DC 0,#F8F0DC calc(var(--lh) - 1px),rgba(150,170,200,.55) calc(var(--lh) - 1px),rgba(150,170,200,.55) var(--lh));border-radius:5px 12px 13px 6px;box-shadow:0 6px 18px rgba(0,0,0,.28),inset 0 0 0 1px rgba(160,130,80,.18),inset 0 0 46px rgba(170,135,70,.16)}
 </style>
 </head>
 <body>
@@ -155,7 +172,7 @@ textarea,input[type=text],input[type=time],input[type=search],select{background:
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.14.0';
+const APP_VERSION='0.15.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -496,6 +513,9 @@ function cheer(n,prog,cond){if(cond===1)return'컨디션이 낮은 날이에요.
 /* 엔진 버튼: 달빛을 받은 구름. 모양 셋을 번갈아 쓴다 */
 const CLOUDS=['M17 54C3 54 1 37 13 33C10 19 29 12 38 21C45 5 72 4 78 19C92 10 109 21 102 34C118 34 120 54 103 54Z','M15 54C2 54 2 38 14 35C13 23 28 18 35 25C42 9 62 7 70 19C80 8 104 12 104 30C119 31 120 54 105 54Z','M19 54C4 54 3 39 15 36C11 22 27 13 39 23C49 10 66 11 72 22C84 13 103 19 100 35C116 34 119 54 102 54Z'];
 function cloudSvg(i){const p=CLOUDS[i%3];return`<svg class="cbg" viewBox="0 0 120 58" preserveAspectRatio="none" aria-hidden="true"${i%2?' style="transform:scaleX(-1)"':''}><path class="cb" d="${p}"/><path class="cr" d="${p}" fill="url(#crim)"/></svg>`}
+/* 컨디션: 그믐달=낮음, 반달=보통, 보름달=좋음 */
+function moonSvg(n){const lit=['','M16 2A14 14 0 0 0 16 30A8.6 14 0 0 1 16 2Z','M16 2A14 14 0 0 1 16 30Z','M16 2A14 14 0 1 1 16 30A14 14 0 1 1 16 2Z'][n];
+ return`<svg viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="mg${n}" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#FFF0D8"/><stop offset=".7" stop-color="#F5C596"/><stop offset="1" stop-color="#E9AC7E"/></radialGradient></defs><circle cx="16" cy="16" r="14" class="mdark"/><path d="${lit}" fill="url(#mg${n})"/></svg>`}
 function sceneSvg(){return`<svg viewBox="0 0 360 176" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
 <defs><filter id="pp" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035 .5" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 -.16" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in" result="t"/><feBlend in="SourceGraphic" in2="t" mode="soft-light"/></filter>
 <filter id="ps" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#1b1640" flood-opacity=".3"/></filter>
@@ -548,7 +568,7 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button>${manual?`<input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto">`:''}</div>
  <div class="thumbs" id="pthumbs"></div>
  <div class="row" style="margin-top:10px"><label class="btn ghost" style="margin:0;font-size:15px">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
- <div class="card"><h2>오늘 컨디션</h2><div class="chips">${[[1,'낮음'],[2,'보통'],[3,'좋음']].map(([n,l])=>`<button class="chip ${dy.condition===n?'on':''}" data-cond="${n}">${l}</button>`).join('')}</div></div>
+ <div class="card"><h2>오늘 컨디션</h2><div class="moons" role="group" aria-label="오늘 컨디션">${[[1,'낮음','그믐달'],[2,'보통','반달'],[3,'좋음','보름달']].map(([n,l,m])=>`<button class="moonbtn ${dy.condition===n?'on':''}" data-cond="${n}" aria-pressed="${dy.condition===n}" aria-label="${l} (${m})">${moonSvg(n)}<span>${l}</span></button>`).join('')}</div></div>
  <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">할 일</h2><span class="muted">${ts.filter(t=>t.done).length}/${ts.length} · ${Math.round(pr*100)}%</span></div>
  <div class="bar" role="progressbar" aria-valuenow="${Math.round(pr*100)}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><i style="width:${pr*100}%"></i></div>
  <div style="margin-top:8px">${ts.map(todoHtml).join('')}${S.todos.filter(t=>t.date!==d&&(!t.done||(t.doneAt&&ldate(t.doneAt)===d))).sort((a,b)=>a.date.localeCompare(b.date)).map(todoHtml).join('')}</div>
