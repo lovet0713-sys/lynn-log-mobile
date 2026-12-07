@@ -66,6 +66,8 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 .stat b{display:block;font-size:20px}
 .erow{display:grid;grid-template-columns:72px 1fr 84px;gap:8px;align-items:center;font-size:13px;margin:7px 0}
 .erow span:last-child{text-align:right;color:var(--muted)}
+.due{font-size:11px;font-weight:700;color:#5B7FD6;white-space:nowrap;text-decoration:none;display:inline-block}
+.due.late{color:var(--accent)}
 .qbox{margin-top:10px;padding:12px;border-radius:14px;background:var(--soft)}
 .btn:disabled{opacity:.6}
 </style>
@@ -77,7 +79,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.5.2';
+const APP_VERSION='0.5.3';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -259,7 +261,7 @@ Q1 엔진 후보가 둘 이상이고 우열이 없음(기본값: 첫 후보) / Q
 function aiInput(text,now,man,extra){const d=today(),hmN=x=>pad(x.getHours())+':'+pad(x.getMinutes());
  return Object.assign({utterance:text,now:dstr(now)+' '+hmN(now)+' ('+WD[now.getDay()]+')',today:d,
   screen_time:man?hmN(man.start)+'–'+hmN(man.end):'',screen_engine:picked||'',
-  open_todos:S.todos.filter(t=>!t.done&&t.date<=addDays(d,1)).map(t=>({id:t.id,text:t.text,date:t.date})),
+  open_todos:S.todos.filter(t=>!t.done).slice(-40).map(t=>({id:t.id,text:t.text,date:t.date})),
   entries:entriesOf(d).map(e=>({start:e.start?hm(e.start):'',end:hm(e.end),engine:e.engine,text:e.text})),
   answered_today:day(d).answers||[]},extra||{})}
 async function callAI(input){const model=S.settings.ai.model,big=!/haiku/.test(model),ac=new AbortController(),tm=setTimeout(()=>ac.abort(),30000);
@@ -379,7 +381,9 @@ function render(){const v=$('#view');
  v.innerHTML={today:vToday,review:vReview,stats:vStats,settings:vSettings}[tab]();micUI();if(tab==='today'&&S.ongoing)tick()}
 function progOf(d){const t=todosOf(d);return t.length?t.filter(x=>x.done).length/t.length:0}
 function entryHtml(e){const g=eng(e.engine);return`<button class="entry" data-edit="${e.id}"><span class="tag" style="--c:${g.color}">${esc(g.id)}</span><span class="grow"><span class="time">${e.start?hm(e.start)+'–':''}${hm(e.end)} · ${e.estimated?'약 ':''}${fmtMin(e.minutes)}${e.minutes==null?' · 눌러서 입력':''}${e.photos&&e.photos.length?' · 사진 '+e.photos.length:''}${e.needs_check?' · <b style="color:var(--accent)">확인 필요</b>':''}</span><br>${esc(e.text)}</span></button>`}
-function todoHtml(t){return`<label class="todo ${t.done?'done':''}" style="margin:0;color:inherit;font-size:15px"><input type="checkbox" data-todo="${t.id}" ${t.done?'checked':''}><span class="grow">${esc(t.text)}</span><button class="btn plain" data-deltodo="${t.id}" aria-label="할 일 삭제">✕</button></label>`}
+function dueHtml(t){const d=today();if(t.date===d)return'';const p=pdate(t.date),md=(p.getMonth()+1)+'/'+p.getDate();
+ return t.date<d?` <small class="due late">${md} · 지남</small>`:` <small class="due">${t.date===addDays(d,1)?'내일':t.date===addDays(d,2)?'모레':md}까지</small>`}
+function todoHtml(t){return`<label class="todo ${t.done?'done':''}" style="margin:0;color:inherit;font-size:15px"><input type="checkbox" data-todo="${t.id}" ${t.done?'checked':''}><span class="grow">${esc(t.text)}${dueHtml(t)}</span><button class="btn plain" data-deltodo="${t.id}" aria-label="할 일 삭제">✕</button></label>`}
 function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=todosOf(d),pr=progOf(d),dy=day(d);
  const mood=!es.length&&!ts.length?'sleep':pr>=1&&ts.length?'star':pr>=.5?'happy':'smile';
  const late=(now.getHours()<DAY_START||`${pad(now.getHours())}:${pad(now.getMinutes())}`>=S.settings.reviewTime)&&!dy.reviewedAt;
@@ -395,7 +399,7 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  <div class="card"><h2>오늘 컨디션</h2><div class="chips">${[[1,'낮음'],[2,'보통'],[3,'좋음']].map(([n,l])=>`<button class="chip ${dy.condition===n?'on':''}" data-cond="${n}">${l}</button>`).join('')}</div></div>
  <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">할 일</h2><span class="muted">${ts.filter(t=>t.done).length}/${ts.length} · ${Math.round(pr*100)}%</span></div>
  <div class="bar" role="progressbar" aria-valuenow="${Math.round(pr*100)}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><i style="width:${pr*100}%"></i></div>
- <div style="margin-top:8px">${ts.map(todoHtml).join('')}</div>
+ <div style="margin-top:8px">${ts.map(todoHtml).join('')}${S.todos.filter(t=>t.date!==d&&(!t.done||(t.doneAt&&ldate(t.doneAt)===d))).sort((a,b)=>a.date.localeCompare(b.date)).map(todoHtml).join('')}</div>
  <form class="row" id="todoform" style="margin-top:8px"><input type="text" id="todotxt" placeholder="할 일 추가" aria-label="할 일 추가" class="grow"><button class="btn ghost">추가</button></form></div>
  <div class="card"><h2>오늘의 기록</h2>${es.length?timelineHtml(es):'<p class="muted">아직 기록이 없어요.</p>'}</div>`}
 function timelineHtml(es){const rows=[],gap=(a,b,l)=>`<button class="gap" data-gap="${a}|${b}">＋ ${l}</button>`;let prevEnd=null;
@@ -473,18 +477,17 @@ function saveEntry(id){const e=S.entries.find(x=>x.id===id),set=v=>v?atOn(e.date
 let exp=null;
 function download(name,text,type){exp={name,text,type:type||'text/markdown'};const d=$('#dlg'),kb=Math.max(1,Math.round(new Blob([text]).size/1024));
  d.innerHTML=`<h2>내보내기</h2><p class="muted">${esc(name)} · 약 ${kb}KB</p>
- <div style="display:grid;gap:8px;margin-top:12px"><button class="btn" data-act="expshare">공유하기 (메일·드라이브·카톡)</button><button class="btn ghost" data-act="expsave">파일로 저장</button><button class="btn ghost" data-act="expcopy">내용 복사</button></div>
+ <div style="display:grid;gap:8px;margin-top:12px"><button class="btn" data-act="exptext">글로 공유 (카톡·메일·메모)</button><button class="btn ghost" data-act="expfile">파일로 공유 (드라이브·메일)</button><button class="btn ghost" data-act="expsave">파일로 저장</button><button class="btn ghost" data-act="expcopy">내용 복사</button></div>
  <p class="muted" id="expmsg" style="margin-top:10px" role="status"></p>
  <div class="row" style="margin-top:8px"><span class="grow"></span><button class="btn plain" data-act="closedlg">닫기</button></div>`;if(!d.open)d.showModal()}
 const expMsg=m=>{const e=$('#expmsg');if(e)e.textContent=m};
-async function expShare(){const{name,text}=exp;if(!navigator.share)return expMsg('이 기기에서는 공유를 쓸 수 없어요. 파일로 저장이나 내용 복사를 써 주세요.');
- // 한 번 누를 때 공유는 한 번만 부른다. 실패한 뒤 이어서 다시 부르면 브라우저가 막는다(NotAllowedError).
- // 크롬은 .md·.json 파일 공유를 막으므로 처음엔 .txt 파일로, 그게 안 되면 다음 누름에서 글로 보낸다.
- const f=new File([text],/.txt$/.test(name)?name:name+'.txt',{type:'text/plain'}),asFile=!exp.textOnly&&navigator.canShare&&navigator.canShare({files:[f]});
- try{await navigator.share(asFile?{files:[f]}:{title:name,text});expMsg(asFile?'공유 창으로 넘겼어요. 파일 이름 끝의 .txt는 받은 뒤 지우면 돼요.':'글로 공유했어요.')}
- catch(e){if(e.name==='AbortError')return expMsg('공유를 취소했어요.');
-  if(asFile){exp.textOnly=true;const b=document.querySelector('[data-act="expshare"]');if(b)b.textContent='글로 공유하기';expMsg('파일로는 공유하지 못했어요 ('+e.name+'). 위 버튼을 한 번 더 누르면 글로 공유해요.')}
-  else expMsg('공유하지 못했어요 ('+e.name+'). 내용 복사를 써 주세요.')}}
+// 카카오톡은 파일로 받으면 빈 화면이 되므로 글과 파일을 따로 고르게 한다. 한 번 누를 때 공유는 한 번만 부른다.
+async function expShare(asFile){const{name,text}=exp;if(!navigator.share)return expMsg('이 기기에서는 공유를 쓸 수 없어요. 파일로 저장이나 내용 복사를 써 주세요.');
+ let data={title:name,text};
+ if(asFile){const f=new File([text],/.txt$/.test(name)?name:name+'.txt',{type:'text/plain'}); // 크롬은 .md·.json 파일 공유를 막는다
+  if(!(navigator.canShare&&navigator.canShare({files:[f]})))return expMsg('이 기기에서는 파일 공유가 안 돼요. 글로 공유나 파일로 저장을 써 주세요.');data={files:[f]}}
+ try{await navigator.share(data);expMsg(asFile?'공유 창으로 넘겼어요. 파일 이름 끝의 .txt는 받은 뒤 지우면 돼요.':'글로 공유했어요.')}
+ catch(e){expMsg(e.name==='AbortError'?'공유를 취소했어요.':'공유하지 못했어요 ('+e.name+'). '+(asFile?'글로 공유':'내용 복사')+'를 써 주세요.')}}
 function expSave(){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exp.text],{type:exp.type}));a.download=exp.name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},10000);expMsg('저장을 요청했어요. 화면에 lovet0713-sys.github.io에서 받는다는 안내가 뜨면 허용해 주세요. 파일은 "내 파일 > 다운로드"에 있어요.')}catch(e){expMsg('저장하지 못했어요 ('+e.name+').')}}
 async function expCopy(){try{await navigator.clipboard.writeText(exp.text);expMsg('복사했어요. 메모장이나 메일에 붙여 넣으면 돼요.')}catch(e){const t=document.createElement('textarea');t.value=exp.text;$('#dlg').appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();expMsg(ok?'복사했어요.':'복사하지 못했어요.')}}
 const yEng=by=>Object.entries(by).map(([k,v])=>`  ${k}: ${v}`).join('\n')||'  {}';
@@ -579,7 +582,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(D.act==='exportday')download(viewDate+'.md',dayMd(viewDate));
  else if(D.act==='exportrange'){const r=rangeDates();download(`${r[0]}_${range==='week'?'weekly':'monthly'}_review.md`,rangeMd())}
  else if(D.act==='update')checkUpdate(true);
- else if(D.act==='expshare')expShare();
+ else if(D.act==='exptext')expShare(false);
+ else if(D.act==='expfile')expShare(true);
  else if(D.act==='expsave')expSave();
  else if(D.act==='expcopy')expCopy();
  else if(D.act==='exportnotes')download(`lynnlog-dev-notes-${today()}.md`,notesMd());
