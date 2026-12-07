@@ -184,6 +184,8 @@ nav button.on .nico{transform:translateY(-1px) scale(1.08)}
 .csign .seal{position:static;transform:rotate(-5deg)}
 .btn.paper{display:inline-flex;align-items:center;padding:6px 12px;min-height:30px;font-family:'Gowun Batang',serif;font-size:12.5px;font-weight:700;letter-spacing:-.02em;color:var(--ink);border-radius:999px;background:color-mix(in srgb,var(--card) 80%,#8E7FD0);border:1px solid color-mix(in srgb,var(--muted) 35%,transparent);box-shadow:none}
 .btn.paper:active{transform:translateY(1px)}
+.row.between{justify-content:space-between}
+.stat b{white-space:nowrap;letter-spacing:-.05em;font-size:19px}
 </style>
 </head>
 <body>
@@ -193,7 +195,7 @@ nav button.on .nico{transform:translateY(-1px) scale(1.08)}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.17.1';
+const APP_VERSION='0.17.2';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -486,7 +488,7 @@ function habitRule(text){const out=[];if(/습관|해빗|루틴/.test(text)&&/(�
 function habitsHtml(d){const hs=habits(),n=hs.filter(h=>hdone(h.id,d)).length,wk=[...Array(7)].map((_,i)=>addDays(d,i-6));
  return`<div class="card"><div class="row" style="margin-bottom:6px"><h2 class="grow" style="margin:0">습관</h2><span class="muted">${hs.length?n+'/'+hs.length:''}</span></div>
  ${hs.map(h=>{const on=hdone(h.id,d),st=streak(h.id);return`<div class="habit ${on?'on':''}"><button class="hbtn" data-habit="${h.id}" aria-pressed="${on}" aria-label="${esc(h.name)} ${on?'했음, 누르면 취소':'체크하기'}"><span class="hck" aria-hidden="true">${on?'✓':''}</span><span class="grow">${esc(h.name)}${st>1?`<span class="due" style="margin-left:6px">연속 ${st}일</span>`:''}</span><span class="hdots" aria-hidden="true">${wk.map(x=>`<i class="${hdone(h.id,x)?'f':''}"></i>`).join('')}</span></button><button class="btn plain" data-edithabit="${h.id}" aria-label="${esc(h.name)} 고치기">✎</button></div>`}).join('')}
- <form class="row" id="habitform" style="margin-top:8px"><input type="text" id="habittxt" placeholder="습관 추가" aria-label="습관 추가" class="grow"><button class="btn ghost">추가</button></form></div>`}
+ <form class="row" id="habitform" style="margin-top:8px"><input type="text" id="habittxt" placeholder="습관 추가" aria-label="습관 추가" class="grow"><button class="btn paper">추가</button></form></div>`}
 function openHabit(id){const h=habits().find(x=>x.id===id);if(!h)return;const d=$('#dlg');d.innerHTML=`<h2>습관 고치기</h2><label for="hname">이름</label><input type="text" id="hname" value="${esc(h.name)}"><p class="muted" style="margin-top:8px">${h.created||''}부터 · 연속 ${streak(h.id)}일</p><div class="row" style="margin-top:12px"><button class="btn plain" data-act="delhabit" data-id="${h.id}">지우기</button><span class="grow"></span><button class="btn plain" data-act="closedlg">취소</button><button class="btn" data-act="savehabit" data-id="${h.id}">저장</button></div>`;d.showModal()}
 function addTodo(text,date){text=(text||'').trim();if(!text)return;S.todos.push({id:uid(),date:date||today(),text,engine:classify(text),done:false,doneAt:null});save();toast('할 일을 추가했어요.')}
 
@@ -596,12 +598,12 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  <div id="engchips" role="group" aria-label="엔진 고르기"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="crim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE8C8" stop-opacity=".75"/><stop offset=".42" stop-color="#FDE8C8" stop-opacity="0"/></linearGradient><linearGradient id="clit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3DE"/><stop offset="1" stop-color="#F3C395"/></linearGradient></defs></svg>${engines().map((e,i)=>`<button class="chip cchip" data-e="${e.id}" style="--c:${e.color}" title="${esc(e.desc)}">${cloudSvg(i)}<i class="cdot"></i>${e.id} ${esc(e.name)}</button>`).join('')}</div>
  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button>${manual?`<input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto">`:''}</div>
  <div class="thumbs" id="pthumbs"></div>
- <div class="row" style="margin-top:10px"><label class="btn ghost" style="margin:0;font-size:15px">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
+ <div class="row" style="margin-top:10px"><label class="btn paper" style="margin:0">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
  <div class="card"><h2>오늘 컨디션</h2><div class="moons" role="group" aria-label="오늘 컨디션">${[[1,'낮음','그믐달'],[2,'보통','반달'],[3,'좋음','보름달']].map(([n,l,m])=>`<button class="moonbtn ${dy.condition===n?'on':''}" data-cond="${n}" aria-pressed="${dy.condition===n}" aria-label="${l} (${m})">${moonSvg(n)}<span>${l}</span></button>`).join('')}</div></div>
  <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">할 일</h2><span class="muted">${ts.filter(t=>t.done).length}/${ts.length} · ${Math.round(pr*100)}%</span></div>
  <div class="bar" role="progressbar" aria-valuenow="${Math.round(pr*100)}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><i style="width:${pr*100}%"></i></div>
  <div style="margin-top:8px">${ts.map(todoHtml).join('')}${S.todos.filter(t=>t.date!==d&&(!t.done||(t.doneAt&&ldate(t.doneAt)===d))).sort((a,b)=>a.date.localeCompare(b.date)).map(todoHtml).join('')}</div>
- <form class="row" id="todoform" style="margin-top:8px"><input type="text" id="todotxt" placeholder="할 일 추가" aria-label="할 일 추가" class="grow"><button class="btn ghost">추가</button></form></div>
+ <form class="row" id="todoform" style="margin-top:8px"><input type="text" id="todotxt" placeholder="할 일 추가" aria-label="할 일 추가" class="grow"><button class="btn paper">추가</button></form></div>
  ${habitsHtml(d)}
  <div class="card"><h2>오늘의 기록</h2>${es.length?timelineHtml(es):'<p class="muted">아직 기록이 없어요.</p>'}</div>`}
 function timelineHtml(es){const rows=[],gap=(a,b,l)=>`<button class="gap" data-gap="${a}|${b}">＋ ${l}</button>`;let prevEnd=null;
@@ -648,7 +650,7 @@ function diaryHtml(d,dy){fontLoad();const t=pdate(d),r=dy.review,sec=(k,v)=>v?`<
  return`<div class="diary"><div class="dhead"><span>${t.getFullYear()}년 ${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일</span><span>${dy.condition?'컨디션 '+['','낮음','보통','좋음'][dy.condition]:''}</span></div>
  ${sec('오늘의 의미',r.focus)}${sec('알게 된 것',r.insight)}${sec('내일 한 가지',r.next)}
  <p class="dsign">${hm(dy.reviewedAt)}에 적음</p></div>
- <div class="row" style="margin:-2px 0 12px"><button class="btn ghost" data-act="editreview">고쳐 쓰기</button><button class="btn ghost" data-act="exportday">옵시디언용 내보내기</button></div>`}
+ <div class="row between" style="margin:-2px 0 12px"><button class="btn paper" data-act="editreview">고쳐 쓰기</button><button class="btn paper" data-act="exportday">옵시디언용 내보내기</button></div>`}
 function vReview(){const d=viewDate,t=pdate(d),es=entriesOf(d),ts=todosOf(d),dy=day(d),left=ts.filter(x=>!x.done),diary=!reviewEdit&&dy.reviewedAt&&(dy.review.focus||dy.review.insight||dy.review.next);
  return`<div class="card row"><button class="btn plain" data-shift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일</b>${d===today()?' <span class="muted">오늘</span>':''}</div><button class="btn plain" data-shift="1" aria-label="다음 날" ${d>=today()?'disabled':''}>▶</button></div>
  <div class="card"><h2>오늘의 피드백</h2>${feedback(d).map(x=>`<p style="margin-bottom:6px">${esc(x)}</p>`).join('')}</div>
@@ -659,7 +661,7 @@ function vReview(){const d=viewDate,t=pdate(d),es=entriesOf(d),ts=todosOf(d),dy=
  <label for="rv1">오늘의 의미 — 무엇에 집중한 하루였나요?</label><textarea id="rv1">${esc(dy.review.focus)}</textarea>
  <label for="rv2">알게 된 것</label><textarea id="rv2">${esc(dy.review.insight)}</textarea>
  <label for="rv3">내일 한 가지</label><textarea id="rv3">${esc(dy.review.next)}</textarea>
- <div class="row" style="margin-top:10px"><button class="btn" data-act="savereview">회고 저장</button><button class="btn ghost" data-act="exportday">옵시디언용 내보내기</button></div>
+ <div class="row" style="margin-top:10px"><button class="btn" data-act="savereview">회고 저장</button><span class="grow"></span><button class="btn paper" data-act="exportday">옵시디언용 내보내기</button></div>
  ${dy.reviewedAt?`<p class="muted" style="margin-top:8px">${hm(dy.reviewedAt)}에 저장했어요.</p>`:''}</div>`}`}
 function rangeDates(){const t=pdate(today());let a,b;if(range==='week'){const off=(t.getDay()+6)%7;a=addDays(today(),-off);b=addDays(a,6)}else{a=dstr(new Date(t.getFullYear(),t.getMonth(),1));b=dstr(new Date(t.getFullYear(),t.getMonth()+1,0))}return[a,b]}
 function rangeStats(){const[a,b]=rangeDates(),es=S.entries.filter(e=>e.date>=a&&e.date<=b),ts=S.todos.filter(t=>t.date>=a&&t.date<=b),by=sumByEngine(es);
@@ -687,13 +689,13 @@ function cmpHtml(){const d=cmpDate||today(),t=pdate(d),es=entriesOf(d),ps=S.plan
  const P=layBlocks(ps.map(p=>{const[a,b]=planMin(p,d);return{a,b,engine:p.engine,text:p.text,attr:`data-plan="${p.id}"`}})),A=layBlocks(es.filter(e=>e.start).map(e=>({a:offMin(e.start,d),b:offMin(e.end,d),engine:e.engine,text:e.text,attr:`data-edit="${e.id}"`})));
  const sc=cmpScale=mkScale(P.concat(A)),lines=sc.cum.slice(0,24).map(y=>`<i class="hl" style="top:${y}px"></i>`).join('');
  return`<div class="row" style="margin-bottom:8px"><button class="btn plain" data-cshift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>계획과 실제</b><br><span class="muted">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일${d===today()?' · 오늘':''}</span></div><button class="btn plain" data-cshift="1" aria-label="다음 날">▶</button></div>
- <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn paper" data-act="importcal">캘린더에서 가져오기</button><button class="btn paper" data-act="addplan">계획 추가</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn plain" data-act="copyplan">전날 계획 가져오기</button>':''}</div>
  <div style="margin-bottom:12px">${engines().filter(e=>pby[e.id]||aby[e.id]).map(e=>{const p=pby[e.id]||0,a=aby[e.id]||0,df=a-p;return`<div class="cmprow"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div><div class="bar"><i style="--c:${e.color};opacity:.45;width:${p/mx*100}%"></i></div><div class="bar"><i style="--c:${e.color};width:${a/mx*100}%"></i></div><span class="muted" style="font-size:11px">계획 ${p?fmtMin(p):'없음'} · 실제 ${a?fmtMin(a):'없음'}${p&&df?` · ${df>0?'+':'−'}${fmtMin(Math.abs(df))}`:''}</span></div></div>`}).join('')||'<p class="muted">이 날의 계획과 기록이 없어요.</p>'}</div>
  <div class="cmp"><span></span><div class="hd">계획 ${pt?fmtMin(pt):''}</div><div class="hd">실제 ${at?fmtMin(at):''}</div>
  <div class="hrs" aria-hidden="true" style="height:${sc.H}px">${[...Array(13)].map((_,k)=>`<span style="top:${sc.cum[k*2]-(k?7:0)-(k===12?7:0)}px">${pad((DAY_START+k*2)%24)}</span>`).join('')}</div>
  <div class="col" style="height:${sc.H}px">${lines}${P.map(x=>blk(x,'plan',sc)).join('')}</div>
  <div class="col" style="height:${sc.H}px">${lines}${A.map(x=>blk(x,'',sc)).join('')}</div></div>
- ${un?`<p class="muted" style="margin-top:6px">시간이 비어 있어 표에 못 넣은 기록 ${un}건</p>`:''}`}
+ ${un?`<p class="muted" style="margin-top:6px">시간이 비어 있어 표에 못 넣은 기록 ${un}건</p>`:''}
+ <div class="row between" style="margin-top:12px;flex-wrap:wrap"><button class="btn paper" data-act="importcal">캘린더에서 가져오기</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn paper" data-act="copyplan">전날 계획 가져오기</button>':''}<button class="btn paper" data-act="addplan">계획 추가</button></div>`}
 /* ---------- 블록 끌어 옮기기: 길게 누른 뒤 위아래로 끈다 (5분 단위) ---------- */
 let drag=null,dragJust=false;
 function dragEnd(apply){const g=drag;drag=null;if(!g)return;clearTimeout(g.t);if(!g.on)return;dragJust=true;setTimeout(()=>dragJust=false,450);

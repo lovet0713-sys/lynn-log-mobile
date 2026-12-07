@@ -1,5 +1,5 @@
 // 새 버전을 먼저 받아오고, 연결이 없을 때만 저장해 둔 화면을 쓴다.
-const CACHE = 'lynnlog-v0.17.1';
+const CACHE = 'lynnlog-v0.17.2';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
