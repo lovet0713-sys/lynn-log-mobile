@@ -79,7 +79,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.5.3';
+const APP_VERSION='0.5.4';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -242,7 +242,8 @@ Q1 엔진 후보가 둘 이상이고 우열이 없음(기본값: 첫 후보) / Q
 - 선택지는 2~4개의 짧은 말. default는 선택지 중 하나이며 items에는 그 기본값을 이미 반영해 둔다.
 - 묻지 않는 것: 15분 이하의 차이, 문구 다듬기, 엔진이 분명한 일, answered_today에 이미 답이 있는 것(그 답을 그대로 쓴다).
 - 기록 한 건을 1분 안에 끝내는 것이 되묻기보다 우선이다. 분명하면 묻지 않는다.
-- 입력에 answers가 있으면 그 답을 반영해 items를 고치고 questions는 빈 배열로 둔다.
+- 입력에 answers가 있으면: proposed는 네가 앞서 제안했고 Lynn이 화면에서 본 항목들이다. proposed를 출발점으로 삼아 답을 반영해 고친 **최종 목록 전체**를 items로 돌려주고 questions는 빈 배열로 둔다. 답에서 말한 일은 proposed의 해당 항목을 **바꾸는** 것이지 새 항목으로 더하는 것이 아니다. 답이 "2시부터 3시까지는 논문, 3시부터 5시까지는 수업 준비"처럼 시간을 다시 나눠 주면 proposed의 그 기록들의 시간을 그 값으로 바꾸고 estimated=false로 둔다. 답과 상관없는 proposed 항목은 그대로 둔다.
+- 어떤 경우에도 같은 일을 두 번 넣지 않는다. 한 번의 답 안에서 기록끼리 시간이 겹치지 않게 한다.
 
 [질문·메모] 발화(또는 그 일부)가 "~돼?", "~해 줘?", "왜 ~야?", "몇 시간 했어?"처럼 묻는 말이거나, 앱의 동작에 대한 의견·요청·불편이면 note로 둔다. note는 기록이나 할 일로 만들지 않는다.
 - text: 물은 내용을 짧게 다듬은 것. 뜻을 바꾸지 않는다.
@@ -279,14 +280,15 @@ function fromAI(o,now,raw){const T=/^\d{1,2}:\d{2}$/,DT=/^\d{4}-\d{2}-\d{2}$/,d0
   if(a.type==='record'&&a.text){let end=T.test(a.end)?atOn(date,a.end):null,start=end&&T.test(a.start)?atOn(date,a.start):null;
    if(start&&start>=end)start.setDate(start.getDate()-1);if(start&&end-start>20*36e5)start=null;
    if(!end){end=date===d0?now:atOn(date,'12:00')}
-   map[i]=items.push({type:'rec',text:a.text,eng:engines().some(e=>e.id===a.engine)?a.engine:(classify(a.text)||'LE'),start,end,est:!!a.estimated&&!!start,gest:!!a.estimated,check:todo,date})-1}
+   const r={type:'rec',text:a.text,eng:engines().some(e=>e.id===a.engine)?a.engine:(classify(a.text)||'LE'),start,end,est:!!a.estimated&&!!start,gest:!!a.estimated,check:todo,date},k=items.findIndex(x=>x.type==='rec'&&x.start&&r.start&&+x.start===+r.start&&+x.end===+r.end);map[i]=k>=0?k:items.push(r)-1}
   else if(a.type==='todo_add'&&a.text)map[i]=items.push({type:'todo',text:a.text,date})-1;
   else if(a.type==='note'&&a.text)map[i]=items.push({type:'note',text:a.text,answer:a.answer||''})-1;
   else if(a.type==='todo_done'&&todo)map[i]=items.push({type:'check',todo})-1});
  const questions=(o.questions||[]).slice(0,2).filter(q=>q.text&&q.options&&q.options.length).map(q=>({about:map[q.about]??-1,kind:q.kind,text:q.text,options:q.options.slice(0,4),def:q.default,answer:null}));
  return{items,questions,raw,ai:true,now}}
+const toAI=it=>it.type==='rec'?{type:'record',text:it.text,engine:it.eng,date:it.date||ldate(it.end),start:it.start?hm(it.start):'',end:it.start?hm(it.end):'',estimated:!!it.est,todo_id:it.check?it.check.id:''}:it.type==='todo'?{type:'todo_add',text:it.text,date:it.date}:it.type==='note'?{type:'note',text:it.text,answer:it.answer}:{type:'todo_done',todo_id:it.todo.id};
 async function refine(){const d=draft,ans=d.questions.filter(q=>q.answer);setBusy(true);const b=document.querySelector('[data-dact="commit"]');if(b){b.disabled=true;b.textContent='답을 반영하는 중…'}
- try{const n=fromAI(await callAI(aiInput(d.raw,d.now,null,{answers:ans.map(q=>({kind:q.kind,question:q.text,answer:q.answer})),unanswered_use_default:d.questions.filter(q=>!q.answer).map(q=>q.text)})),d.now,d.raw);
+ try{const n=fromAI(await callAI(aiInput(d.raw,d.now,null,{proposed:d.items.map(toAI),answers:ans.map(q=>({kind:q.kind,question:q.text,answer:q.answer})),unanswered_use_default:d.questions.filter(q=>!q.answer).map(q=>q.text)})),d.now,d.raw);
   if(!n.items.length)throw 0;const dy=day(today());dy.answers=(dy.answers||[]).concat(ans.map(q=>({question:q.text,answer:q.answer}))).slice(-20);
   n.questions=[];n.unans=d.questions.some(q=>!q.answer);draft=n}
  catch(e){d.questions.forEach(q=>q.answer=null);toast('답을 반영하지 못했어요. 그대로 저장하면 "확인 필요"로 남겨요.')}
@@ -296,6 +298,7 @@ const noteAns=n=>`<br><span style="color:var(--accent)">${n.answer?'→ '+esc(n.
 const isQ=t=>/\?\s*$|(나요|까요|인가요|건가요|는지|어때)\s*[.?]?\s*$/.test(t);
 function showAnswer(ns){const d=$('#dlg');d.innerHTML=`<h2>질문·메모</h2>${ns.map(n=>`<div class="entry"><span class="tag" style="--c:#6B7A99">메모</span><span class="grow">${esc(n.text)}${noteAns(n)}</span></div>`).join('')}<p class="muted" style="margin-top:8px">개발 메모에 남겼어요. 설정에서 모아 보고 내보낼 수 있어요.${fbNote?' '+fbNote:''}</p><div class="row" style="margin-top:12px"><span class="grow"></span><button class="btn" data-act="closedlg">닫기</button></div>`;fbNote='';if(!d.open)d.showModal()}
 function notesMd(){return`---\ntitle: "Lynn Log 개발 메모"\ndocument_type: "dev-notes"\nexported: ${today()}\nsource: "Lynn Log Mobile v${APP_VERSION}"\ncount: ${S.notes.length}\ntags:\n  - lynn-log\n  - dev-notes\n---\n\n# Lynn Log 개발 메모 (${today()} 내보냄)\n\n${S.notes.map(n=>`## ${n.date} ${hm(n.created)}\n\n- 질문·메모: ${n.text}\n- 앱의 답: ${n.answer||'(답하지 못함)'}\n- 말한 원문: ${n.raw||n.text}`).join('\n\n')||'메모 없음'}\n`}
+function overlapNote(){const r=draft.items.filter(i=>i.type==='rec'&&i.start);for(let a=0;a<r.length;a++)for(let b=a+1;b<r.length;b++)if(Math.min(r[a].end,r[b].end)-Math.max(r[a].start,r[b].start)>60000)return'<p style="color:var(--accent);font-size:13px;margin-top:8px"><b>시간이 겹치는 기록이 있어요.</b> 같은 일이 두 번 들어갔으면 ✕로 빼고 저장해 주세요.</p>';return''}
 function qHtml(){return(draft.questions||[]).map((q,i)=>`<div class="qbox"><b>${esc(q.text)}</b><div class="chips" style="margin-top:8px">${q.options.map(o=>`<button class="chip ${q.answer===o?'on':''}" data-dact="ans" data-i="${i}" data-v="${esc(o)}">${esc(o)}${o===q.def&&!q.answer?' · 기본':''}</button>`).join('')}</div><input type="text" data-qi="${i}" placeholder="직접 입력" aria-label="직접 답하기" value="${q.answer&&!q.options.includes(q.answer)?esc(q.answer):''}" style="margin-top:8px"></div>`).join('')}
 function showDraft(){const d=$('#dlg'),answered=(draft.questions||[]).some(q=>q.answer),rc=draft.items.filter(i=>i.type==='rec').length,dl=x=>x===today()?'오늘':x===addDays(today(),1)?'내일':x;
  const tools=(i,sw)=>`${sw?`<button class="btn plain" data-dact="switch" data-i="${i}" aria-label="기록과 할 일 바꾸기">⇄</button>`:''}<button class="btn plain" data-dact="del" data-i="${i}" aria-label="이 항목 빼기">✕</button>`;
@@ -304,7 +307,7 @@ function showDraft(){const d=$('#dlg'),answered=(draft.questions||[]).some(q=>q.
   if(it.type==='todo')return`<div class="entry"><span class="tag" style="--c:#8A857C">할 일</span><span class="grow"><span class="time">할 일 추가 · ${dl(it.date)}</span><br>${esc(it.text)}</span>${tools(i,1)}</div>`;
   if(it.type==='note')return`<div class="entry"><span class="tag" style="--c:#6B7A99">메모</span><span class="grow"><span class="time">질문·메모 · 개발 메모에 남겨요</span><br>${esc(it.text)}${noteAns(it)}</span>${tools(i,0)}</div>`;
   return`<div class="entry"><span class="tag" style="--c:#5FA85F">완료</span><span class="grow"><span class="time">할 일 완료 표시</span><br>${esc(it.todo.text)}</span>${tools(i,0)}</div>`}).join('')}
- ${qHtml()}<p class="muted" style="margin-top:8px">${(draft.questions||[]).length?'답하지 않고 저장하면 기본값으로 저장하고 "확인 필요"로 남겨요. ':''}엔진 표시를 누르면 바뀌어요.${draft.ai?' AI가 정리했어요.':fbNote?' '+fbNote:''}</p>
+ ${qHtml()}${overlapNote()}<p class="muted" style="margin-top:8px">${(draft.questions||[]).length?'답하지 않고 저장하면 기본값으로 저장하고 "확인 필요"로 남겨요. ':''}엔진 표시를 누르면 바뀌어요.${draft.ai?' AI가 정리했어요.':fbNote?' '+fbNote:''}</p>
  <div class="row" style="margin-top:12px"><button class="btn plain" data-dact="cancel">취소</button><span class="grow"></span>${rc>1?'<button class="btn ghost" data-dact="merge">한 건으로</button>':''}<button class="btn" data-dact="commit">${answered?'답 반영하기':'저장'}</button></div>`;
  if(!d.open)d.showModal()}
 function draftAct(D){const i=+D.i,it=draft&&draft.items[i];if(!draft)return;
