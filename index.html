@@ -75,7 +75,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.3.0';
+const APP_VERSION='0.3.1';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -338,7 +338,7 @@ function vSettings(){return`<div class="card"><h2>엔진</h2>${S.settings.engine
  <div class="card"><h2>데이터</h2><p class="muted" style="margin-bottom:10px">기록은 이 휴대폰 안에만 저장돼요. 가끔 백업 파일을 내보내 두세요.</p>
  <div class="row"><button class="btn ghost" data-act="backup">전체 백업</button><label class="btn ghost" style="margin:0;font-size:16px">백업 불러오기<input type="file" id="restore" accept="application/json" hidden></label></div>
  <p class="muted" style="margin-top:10px">기록 ${S.entries.length}건 · 할 일 ${S.todos.length}개 · Google Calendar 읽기는 다음 단계에서 연결해요.</p></div>
- <p class="muted" style="text-align:center">Lynn Log Mobile v${APP_VERSION}</p>`}
+ <p class="muted" style="text-align:center">Lynn Log Mobile v${APP_VERSION} · <button data-act="update" style="color:var(--accent);padding:8px 4px">업데이트 확인</button></p>`}
 let tickT;function tick(){clearTimeout(tickT);const el=$('#tick');if(!el||!S.ongoing)return;el.textContent=fmtMin(Math.max(0,Math.round((Date.now()-new Date(S.ongoing.start))/60000)))+' 지남';tickT=setTimeout(tick,20000)}
 
 /* ---------- 기록 고치기 ---------- */
@@ -449,6 +449,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(D.act==='carry'){const nx=addDays(viewDate,1);todosOf(viewDate).filter(t=>!t.done).forEach(t=>{t.date=nx;t.carried=(t.carried||0)+1});save();render();toast('내일 할 일로 넘겼어요.')}
  else if(D.act==='exportday')download(viewDate+'.md',dayMd(viewDate));
  else if(D.act==='exportrange'){const r=rangeDates();download(`${r[0]}_${range==='week'?'weekly':'monthly'}_review.md`,rangeMd())}
+ else if(D.act==='update')checkUpdate(true);
  else if(D.act==='backup')download(`lynnlog-backup-${today()}.json`,JSON.stringify(S),'application/json');
  else if(D.range){range=D.range;render()}});
 document.addEventListener('change',ev=>{const t=ev.target;
@@ -462,12 +463,24 @@ document.addEventListener('change',ev=>{const t=ev.target;
  else if(t.id==='restore'&&t.files[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o.entries||!o.settings)throw 0;if(confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')){S=o;save();render();toast('백업을 불러왔어요.')}}).catch(()=>toast('백업 파일을 읽지 못했어요.'))}});
 document.addEventListener('input',ev=>{if(ev.target.id==='txt')autoPick();else if(ev.target.id==='q'){query=ev.target.value;$('#hits').innerHTML=hitsHtml(S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50))}});
 document.addEventListener('submit',ev=>{if(ev.target.id==='todoform'){ev.preventDefault();addTodo($('#todotxt').value);const keep=$('#txt').value;render();$('#txt').value=keep}});
-document.addEventListener('visibilitychange',()=>{const t=$('#txt');if(!document.hidden&&tab==='today'&&t&&!t.value&&!$('#dlg').open)render()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;checkUpdate();const t=$('#txt');if(tab==='today'&&t&&!t.value&&!$('#dlg').open)render()});
+
+/* ---------- 새 버전 받기 ---------- */
+// 서버의 version.json이 지금 버전과 다르면 저장해 둔 화면을 비우고 새로 불러온다.
+async function checkUpdate(byHand){let v;
+ try{v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version}catch(e){if(byHand)toast('확인하지 못했어요. 인터넷 연결을 봐 주세요.');return}
+ if(!v||v===APP_VERSION){if(byHand)toast('최신 버전이에요.');return}
+ const el=$('#txt'),busy=(el&&el.value)||$('#dlg').open||listening;
+ if(!byHand&&(busy||sessionStorage.getItem('upd')===v))return; // 입력 중이면 미루고, 같은 버전으로 되풀이하지 않는다
+ sessionStorage.setItem('upd',v);
+ try{const reg=await navigator.serviceWorker.getRegistration();if(reg)await reg.update();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+ location.replace(location.pathname+'?v='+encodeURIComponent(v))}
 
 /* ---------- 시작 ---------- */
 (async()=>{try{const s=await kget('state');if(s){S=Object.assign(S,s);for(const d of DEFAULT_ENGINES)if(!S.settings.engines.some(e=>e.id===d.id))S.settings.engines.push(d)}}catch(e){toast('저장소를 열지 못했어요.')}
  render();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ checkUpdate();
  if(S.settings.autoVoice)toggleMic(true)})();
 </script>
 </body>
