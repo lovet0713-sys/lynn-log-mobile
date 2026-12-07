@@ -1,0 +1,49 @@
+# 버전 태그(v*)가 올라오면 GitHub 릴리스를 만들고, 서명 키가 등록되어 있으면 APK를 빌드해 붙인다.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '릴리스 태그 (예: v0.2.0)'
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: 서명 키 준비
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::서명 키가 없어 서명하지 않은 빌드만 확인합니다. APK는 릴리스에 붙지 않습니다."
+          fi
+      - name: APK 빌드
+        run: gradle -p android assembleRelease --no-daemon
+      - name: 릴리스 만들기
+        run: |
+          awk -v t="## $TAG" 'index($0,t)==1{on=1;next} /^## v/{on=0} on' CHANGELOG.md > notes.md
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Lynn Log $TAG" --notes-file notes.md
+          if [ -n "$KEYSTORE_FILE" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "LynnLog-$TAG.apk"
+            gh release upload "$TAG" "LynnLog-$TAG.apk" --clobber
+          fi

@@ -10,3 +10,14 @@
 2026-12-07부터 Lynn Log MVP는 이 모바일 앱으로 개발한다. 이전 Streamlit 시제품은 동결했다.
 
 빌드 과정 없음. `index.html`, `manifest.json`, `sw.js`, 아이콘이 전부다. 아이콘은 `node make-icons.js`로 다시 만든다.
+
+## 버전 관리
+
+- 버전은 `version.json`이 기준이다. 앱 화면(설정 탭 아래), 서비스워커 캐시 이름, APK 버전이 모두 여기서 나온다.
+- 버전을 올릴 때: `node release.js 0.2.1 "바뀐 점"` — 표기와 `CHANGELOG.md`를 고치고 커밋·태그·푸시한다.
+- 태그(`v*`)가 올라가면 GitHub Actions가 릴리스를 만들고 APK를 붙인다(`.github/workflows/release.yml`).
+- 숫자 규칙: 고침은 끝자리(0.2.0 → 0.2.1), 기능 추가는 가운데(0.2.0 → 0.3.0), 정식판은 1.0.0.
+
+## APK
+
+`android/`는 웹앱을 주소창 없이 여는 얇은 껍데기다. 화면과 기능은 웹에서 불러오므로 웹을 고치면 APK를 다시 깔지 않아도 반영된다.

@@ -1,0 +1,36 @@
+// 웹앱을 주소창 없이 여는 얇은 껍데기(Trusted Web Activity). 버전은 저장소 루트의 version.json에서 읽는다.
+plugins { id 'com.android.application' }
+
+def ver = new groovy.json.JsonSlurper().parse(rootProject.file('../version.json'))
+def keystore = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'io.github.lovet0713sys.lynnlog'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.lovet0713sys.lynnlog'
+        minSdk 23
+        targetSdk 34
+        versionCode ver.code as int
+        versionName ver.version
+    }
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storeType 'pkcs12'
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'lynnlog'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.release : null
+        }
+    }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }

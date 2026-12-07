@@ -73,6 +73,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
+const APP_VERSION='0.2.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -250,7 +251,7 @@ function vSettings(){return`<div class="card"><h2>엔진</h2>${S.settings.engine
  <div class="card"><h2>데이터</h2><p class="muted" style="margin-bottom:10px">기록은 이 휴대폰 안에만 저장돼요. 가끔 백업 파일을 내보내 두세요.</p>
  <div class="row"><button class="btn ghost" data-act="backup">전체 백업</button><label class="btn ghost" style="margin:0;font-size:16px">백업 불러오기<input type="file" id="restore" accept="application/json" hidden></label></div>
  <p class="muted" style="margin-top:10px">기록 ${S.entries.length}건 · 할 일 ${S.todos.length}개 · Google Calendar 읽기는 다음 단계에서 연결해요.</p></div>
- <p class="muted" style="text-align:center">Lynn Log MVP 시제품 0.1</p>`}
+ <p class="muted" style="text-align:center">Lynn Log Mobile v${APP_VERSION}</p>`}
 let tickT;function tick(){clearTimeout(tickT);const el=$('#tick');if(!el||!S.ongoing)return;el.textContent=fmtMin(Math.max(0,Math.round((Date.now()-new Date(S.ongoing.start))/60000)))+' 지남';tickT=setTimeout(tick,20000)}
 
 /* ---------- 기록 고치기 ---------- */
@@ -277,7 +278,7 @@ title: "${d} Execution Log"
 document_type: "execution-log"
 date: ${d}
 weekday: "${WD[t.getDay()]}"
-source: "Lynn Log MVP 시제품"
+source: "Lynn Log Mobile v${APP_VERSION}"
 condition: ${dy.condition??'null'}
 total_minutes: ${tot}
 engine_minutes:
@@ -327,7 +328,7 @@ engine_minutes:
 ${yEng(r.by)}
 todos_done: ${r.ts.filter(x=>x.done).length}
 todos_total: ${r.ts.length}
-source: "Lynn Log MVP 시제품"
+source: "Lynn Log Mobile v${APP_VERSION}"
 tags:
   - lynn-log
   - review
