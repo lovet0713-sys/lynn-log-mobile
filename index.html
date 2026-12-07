@@ -49,6 +49,8 @@ textarea{min-height:76px;resize:vertical}
 .todo input{width:22px;height:22px;accent-color:var(--accent);flex:none}
 .todo.done span{text-decoration:line-through;color:var(--muted)}
 .banner{background:var(--soft);border-color:transparent}
+.gap{display:block;width:100%;text-align:left;padding:9px 12px;margin:6px 0;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px}
+button.tag{min-height:26px}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:10px}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
@@ -73,7 +75,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.2.0';
+const APP_VERSION='0.3.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -112,21 +114,65 @@ const todosOf=d=>S.todos.filter(t=>t.date===d);
 function sumByEngine(list){const o={};for(const e of list)if(e.minutes)o[e.engine]=(o[e.engine]||0)+e.minutes;return o}
 
 /* ---------- 말한 내용에서 시간 읽기 ---------- */
-const KNUM={한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8,아홉:9,열:10};
-function normNum(t){return t.replace(/(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*시간/g,(m,k)=>KNUM[k]+'시간')
+const KNUM={한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8,아홉:9,열:10,열한:11,열두:12};
+const KN='(열한|열두|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)';
+function normNum(t){return t.replace(new RegExp(KN+'\\s*시간','g'),(m,k)=>KNUM[k]+'시간')
+ .replace(new RegExp(KN+'\\s*시(?=\\s*(부터|에서|까지|반|쯤|~|-|\\d|\\s|$))','g'),(m,k)=>KNUM[k]+'시')
  .replace(/(이|삼|사|오)?십\s*(오)?\s*분/g,(m,a,b)=>((({이:2,삼:3,사:4,오:5})[a]||1)*10+(b?5:0))+'분').replace(/반\s*시간/g,'30분')}
-function atClock(ampm,h,min,ref){const mk=H=>{const d=new Date(ref);d.setHours(H,min,0,0);return d};const c=[];
- if(ampm==='오후')c.push(mk(h<12?h+12:h));else if(ampm==='오전')c.push(mk(h%12));else{c.push(mk(h));if(h<12)c.push(mk(h+12))}
+function atClock(mk,h,min,ref){const at=H=>{const d=new Date(ref);d.setHours(H,min,0,0);return d};let c;mk=mk||'';
+ if(/오후|저녁|밤/.test(mk))c=[at(h<12?h+12:h)];else if(/오전|아침|새벽/.test(mk))c=[at(h%12)];else if(mk==='낮')c=[at(h<7?h+12:h)];else{c=[at(h)];if(h<12)c.push(at(h+12))}
  const ok=c.filter(d=>d<=ref).sort((a,b)=>b-a);return ok[0]||c[0]}
-function parseTime(raw,now){const t=normNum(raw);const C='(오전|오후)?\\s*(\\d{1,2})\\s*시\\s*(?:(\\d{1,2})\\s*분|(반))?';
- let m=t.match(new RegExp(C+'\\s*부터\\s*'+C+'\\s*까지'));
- if(m){const e=atClock(m[5]||m[1],+m[6],m[7]?+m[7]:m[8]?30:0,now),s=atClock(m[1],+m[2],m[3]?+m[3]:m[4]?30:0,e);if(s<e)return{start:s,end:e}}
- m=t.match(new RegExp(C+'\\s*부터'));
- if(m){const s=atClock(m[1],+m[2],m[3]?+m[3]:m[4]?30:0,now);if(s<now)return{start:s,end:now}}
- let mins=0;const h=t.match(/(\d+(?:\.\d+)?)\s*시간(\s*반)?/);if(h)mins+=Math.round(parseFloat(h[1])*60)+(h[2]?30:0);
- const mm=t.match(/(\d+)\s*분/);if(mm)mins+=+mm[1];
- if(mins>0&&mins<=960)return{start:new Date(now-mins*60000),end:now};
- return null}
+const TC='(오전|오후|아침|새벽|낮|저녁|밤)?\\s*(\\d{1,2})\\s*시\\s*(?:(\\d{1,2})\\s*분|(반))?';
+const RE_RANGE=new RegExp(TC+'\\s*(?:부터|에서|~|-)\\s*'+TC+'(?:\\s*까지)?'),RE_SINCE=new RegExp(TC+'\\s*부터');
+/* 말 속의 시간 표현: 구간이면 {kind:'range'}, 길이면 {kind:'dur'} */
+function timeOf(t,now){let m=t.match(RE_RANGE);const mn=(a,b)=>a?+a:b?30:0;
+ if(m){const e=atClock(m[5]||m[1],+m[6],mn(m[7],m[8]),now),s=atClock(m[1],+m[2],mn(m[3],m[4]),e);if(s<e)return{kind:'range',start:s,end:e,hits:[m[0]]}}
+ m=t.match(RE_SINCE);if(m){const s=atClock(m[1],+m[2],mn(m[3],m[4]),now);if(s<now)return{kind:'range',start:s,end:now,hits:[m[0]]}}
+ let mins=0;const hits=[],h=t.match(/(\d+(?:\.\d+)?)\s*시간(\s*반)?/);if(h){mins+=Math.round(parseFloat(h[1])*60)+(h[2]?30:0);hits.push(h[0])}
+ const mm=t.match(/(\d+)\s*분/);if(mm){mins+=+mm[1];hits.push(mm[0])}
+ return mins>0&&mins<=960?{kind:'dur',mins,hits}:null}
+
+/* ---------- 말한 내용 나누기: 기록 / 할 일 추가 / 할 일 완료 ---------- */
+const NOSPLIT=/(려고|다고|라고|냐고|자고|창고|광고|보고|사고|최고|참고|경고|예고|원고|재고|냉장고)$/;
+function splitClauses(t){return t.replace(/(그리고|그\s?다음에?|그러고\s?나서|그\s?후에)\s*/g,'|').replace(/(?<!\d)[.,;](?!\d)\s*/g,'|')
+ .replace(/([가-힣]+고)\s+(?=\S)/g,(m,w)=>NOSPLIT.test(w)?m:w+'|').split('|').map(x=>x.trim()).filter(x=>x.length>1)}
+const TODO_CUE=/(야\s*(해|돼|됨|함|한다|겠|지)|할\s*거|거(야|예요|임)[.!]?$|예정|하려고|할\s*일|투두|todo|잊지\s*말|할게|추가해)/i;
+const FUTURE=/(내일|모레|이따|나중에|다음\s*주)/,CHECK_ONLY=/(체크|완료\s*처리|완료로|완료\s*표시)/;
+const DONE_CUE=/(했어|했다|했음|했습니다|했고|했는데|끝|완료|마쳤|마침|보냈|냈어|읽었|만들었|썼어|다녀왔)/;
+const bg=x=>{x=x.replace(/[^가-힣a-z0-9]/gi,'');const o=new Set();for(let i=0;i<x.length-1;i++)o.add(x.slice(i,i+2));return o};
+function bestTodo(c,open){let best=null,sc=0;const cb=bg(c);for(const t of open){const tb=bg(t.text);if(!tb.size)continue;let n=0;for(const x of tb)if(cb.has(x))n++;if(n/tb.size>sc){sc=n/tb.size;best=t}}return sc>=.5?best:null}
+function intentOf(c,open){const m=bestTodo(c,open),fut=FUTURE.test(c);
+ if(m&&!fut&&CHECK_ONLY.test(c))return{kind:'check',todo:m};
+ if(m&&!fut&&DONE_CUE.test(c))return{kind:'rec',todo:m};
+ if(TODO_CUE.test(c)||(fut&&!DONE_CUE.test(c)))return{kind:'todo'};
+ return{kind:'rec',todo:null}}
+function cleanTodo(c){return c.replace(/^(오늘|내일|모레|이따가?|나중에)\s*/,'').replace(/^(할\s*일|투두|todo)\s*(은|는|로|에)?\s*[:,]?\s*/i,'')
+ .replace(/\s*(을|를)?\s*(해야\s*(해요?|돼요?|함|한다|겠어요?|겠다|지)?|할\s*거(야|예요)?|할\s*예정(이야|이에요)?|하려고(\s*해요?)?|할게요?|하기|추가해\s*(줘|주세요)?|잊지\s*말\S*)\s*[.!]?$/,'').trim()||c}
+const stripT=c=>{let x=c.raw;if(c.tm)for(const h of c.tm.hits)x=x.replace(h,' ');return x.replace(/^\s*(오늘|방금|아까)\s*/,'').replace(/\s*동안\s*/,' ').replace(/\s+/g,' ').trim()||c.raw};
+function analyze(text,now,manual){const open=todosOf(today()).filter(t=>!t.done);
+ let cl=splitClauses(normNum(text)).map(raw=>{const it=intentOf(raw,open);return{raw,tm:timeOf(raw,now),kind:it.kind,todo:it.todo,eng:classify(raw),w:/조금|잠깐|살짝|약간|잠시/.test(raw)?1:/주로|대부분|계속|내내|많이|거의/.test(raw)?3:2}});
+ if(!cl.length)cl=[{raw:text,tm:null,kind:'rec',todo:null,eng:classify(text),w:2}];
+ const out=[];
+ for(const c of cl){const p=out[out.length-1];
+  if(p&&p.kind==='rec'&&c.kind==='rec'&&!c.tm&&!c.todo&&(!c.eng||!p.eng||c.eng===p.eng)){p.raw+=' '+c.raw;p.eng=p.eng||c.eng}else out.push(c)}
+ const groups=[];let g=null;
+ for(const c of out.filter(c=>c.kind==='rec')){if(c.tm||!g){g={tm:c.tm,items:[]};groups.push(g)}g.items.push(c)}
+ let cur=now,usesOngoing=false;
+ for(let i=groups.length-1;i>=0;i--){const G=groups[i];
+  if(G.tm&&G.tm.kind==='range'){G.s=G.tm.start;G.e=G.tm.end}
+  else if(G.tm){G.e=cur;G.s=new Date(cur-G.tm.mins*60000);cur=G.s}
+  else if(manual){G.s=manual.start;G.e=manual.end}
+  else if(S.ongoing){G.s=new Date(S.ongoing.start);G.e=now;usesOngoing=true}
+  else{const prev=entriesOf(today()).filter(x=>new Date(x.end)<=now).sort((a,b)=>a.end.localeCompare(b.end)).pop();
+   if(prev&&now-new Date(prev.end)<=180*60000){G.s=new Date(prev.end);G.e=now;G.est=true}else{G.s=null;G.e=now}}
+  const n=G.items.length,W=G.items.reduce((a,c)=>a+c.w,0),totM=G.s?Math.round((G.e-G.s)/60000):0;let left=totM,t=G.s?+G.s:0;
+  G.items.forEach((c,j)=>{c.gest=!!G.est;c.est=!!G.est||n>1;if(!G.s){c.start=null;c.end=G.e;return}
+   let m=j===n-1?left:(totM>=n*10?Math.round(totM*c.w/W/5)*5:Math.floor(totM*c.w/W));m=Math.max(0,Math.min(m,left-(n-1-j)));
+   c.start=new Date(t);c.end=new Date(t+m*60000);t+=m*60000;left-=m})}
+ const items=out.map(c=>c.kind==='todo'?{type:'todo',text:cleanTodo(stripT(c)),date:/모레/.test(c.raw)?addDays(today(),2):/내일/.test(c.raw)?addDays(today(),1):today()}
+  :c.kind==='check'?{type:'check',todo:c.todo}
+  :{type:'rec',text:stripT(c),eng:c.eng,start:c.start,end:c.end,est:c.est,gest:c.gest,check:c.todo||null});
+ return{items,usesOngoing}}
 function classify(text){const t=text.toLowerCase();let best=null,score=0;
  for(const e of engines()){const s=e.kw.reduce((n,k)=>n+(t.includes(k)?1:0),0);if(s>score){score=s;best=e.id}}return best}
 
@@ -134,37 +180,72 @@ function classify(text){const t=text.toLowerCase();let best=null,score=0;
 let picked=null,usedVoice=false,pendingPhotos=[];
 function makeEntry(text,engine,start,end,est){const mins=start?Math.max(1,Math.round((end-start)/60000)):null;
  return{id:uid(),date:dstr(end),start:start?start.toISOString():null,end:end.toISOString(),minutes:mins,estimated:!!est,engine,text,source:usedVoice?'voice':'text',photos:pendingPhotos.map(p=>p.id),created:new Date().toISOString()}}
+let draft=null,manual=null;
+function manualRange(now){if(!manual)return null;const at=v=>{const[h,m]=v.split(':').map(Number),d=new Date(now);d.setHours(h,m,0,0);return d};
+ if(!manual.s){toast('시작 시각을 넣어 주세요.');return false}const start=at(manual.s),end=manual.e?at(manual.e):now;
+ if(start>=end){toast('시작이 끝보다 늦어요.');return false}return{start,end}}
 async function submit(){const text=$('#txt').value.trim();if(!text&&!pendingPhotos.length)return toast('내용을 말하거나 적어 주세요.');
- const td=text.match(/^(할\s*일|투두|todo)\s*[:,]?\s*(.+)/i);
- if(td){addTodo(td[2]);resetComposer();return}
- const now=new Date(),e=picked||classify(text)||'LE',p=parseTime(text,now);
- if(!p&&!S.ongoing&&/시작/.test(text)){
-  S.ongoing={start:now.toISOString(),engine:e,text:text.replace(/\s*(을|를)?\s*시작\S*\s*$/,'').trim()||text};
+ const now=new Date(),man=manualRange(now);if(man===false)return;const spoken=timeOf(normNum(text),now);
+ if(!man&&!spoken&&!S.ongoing&&text.length<=40&&/시작(할게요?|합니다|한다|해요?|함)?[.!]?\s*$/.test(text)){
+  S.ongoing={start:now.toISOString(),engine:picked||classify(text)||'LE',text:text.replace(/\s*(을|를)?\s*시작\S*\s*$/,'').trim()||text};
   await save();resetComposer();toast('시간 측정을 시작했어요. 끝나면 "끝"이라고 말해 주세요.');return}
- let start=null,end=now,etext=text||'사진 기록',eeng=e,est=false;
- if(p){start=p.start;end=p.end}
- else if(S.ongoing){start=new Date(S.ongoing.start);
-  if(text.length<=15&&/(끝|마쳤|마침|완료|종료)/.test(text)){etext=S.ongoing.text;eeng=picked||S.ongoing.engine}
-  S.ongoing=null}
- else{const prev=entriesOf(today()).filter(x=>new Date(x.end)<now).pop();
-  if(prev&&now-new Date(prev.end)<=180*60000){start=new Date(prev.end);est=true}}
- for(const ph of pendingPhotos)await kset('photo:'+ph.id,ph.data);
- const en=makeEntry(etext,eeng,start,end,est);S.entries.push(en);await save();resetComposer();
- toast(`${eng(eeng).name} · ${fmtMin(en.minutes)} 기록했어요.`)}
+ if(S.ongoing&&!spoken&&text.length<=15&&/(끝|마쳤|마침|완료|종료)/.test(text)){
+  draft={items:[{type:'rec',text:S.ongoing.text,eng:picked||S.ongoing.engine,start:new Date(S.ongoing.start),end:now}],usesOngoing:true};return commit()}
+ draft=analyze(text||'사진 기록',now,man);const recs=draft.items.filter(i=>i.type==='rec');
+ recs.forEach(r=>r.eng=picked||r.eng||'LE');
+ if(draft.items.length===1&&recs.length===1&&!recs[0].check)return commit();
+ showDraft()}
+function showDraft(){const d=$('#dlg'),rc=draft.items.filter(i=>i.type==='rec').length,dl=x=>x===today()?'오늘':x===addDays(today(),1)?'내일':x;
+ const tools=(i,sw)=>`${sw?`<button class="btn plain" data-dact="switch" data-i="${i}" aria-label="기록과 할 일 바꾸기">⇄</button>`:''}<button class="btn plain" data-dact="del" data-i="${i}" aria-label="이 항목 빼기">✕</button>`;
+ d.innerHTML=`<h2>이렇게 정리할게요</h2>${draft.items.map((it,i)=>{
+  if(it.type==='rec'){const g=eng(it.eng);return`<div class="entry"><button class="tag" data-dact="eng" data-i="${i}" style="--c:${g.color}" aria-label="엔진 바꾸기, 지금 ${esc(g.name)}">${g.id}</button><span class="grow"><span class="time">기록 · ${it.start?hm(it.start)+'–'+hm(it.end)+' · '+(it.est?'약 ':'')+fmtMin(Math.round((it.end-it.start)/60000)):'시간 미정'}${it.check?' · 할 일 완료 표시':''}</span><br>${esc(it.text)}</span>${tools(i,1)}</div>`}
+  if(it.type==='todo')return`<div class="entry"><span class="tag" style="--c:#8A857C">할 일</span><span class="grow"><span class="time">할 일 추가 · ${dl(it.date)}</span><br>${esc(it.text)}</span>${tools(i,1)}</div>`;
+  return`<div class="entry"><span class="tag" style="--c:#5FA85F">완료</span><span class="grow"><span class="time">할 일 완료 표시</span><br>${esc(it.todo.text)}</span>${tools(i,0)}</div>`}).join('')}
+ <p class="muted" style="margin-top:8px">엔진 표시를 누르면 바뀌어요. 나눈 시간은 어림값이라 저장 뒤에도 고칠 수 있어요.</p>
+ <div class="row" style="margin-top:12px"><button class="btn plain" data-dact="cancel">취소</button><span class="grow"></span>${rc>1?'<button class="btn ghost" data-dact="merge">한 건으로</button>':''}<button class="btn" data-dact="commit">저장</button></div>`;
+ if(!d.open)d.showModal()}
+function draftAct(D){const i=+D.i,it=draft&&draft.items[i];if(!draft)return;
+ if(D.dact==='commit')return commit();
+ if(D.dact==='cancel'){draft=null;$('#dlg').close();return}
+ if(D.dact==='merge'){const rs=draft.items.filter(x=>x.type==='rec'),f=rs[0],st=rs.filter(r=>r.start);
+  f.text=rs.map(r=>r.text).join(', ');f.start=st.length?new Date(Math.min(...st.map(r=>+r.start))):null;f.end=new Date(Math.max(...rs.map(r=>+r.end)));f.est=!!f.gest;f.check=rs.map(r=>r.check).find(Boolean)||null;
+  draft.items=draft.items.filter(x=>x.type!=='rec'||x===f)}
+ else if(D.dact==='del')draft.items.splice(i,1);
+ else if(D.dact==='eng'){const es=engines();it.eng=es[(es.findIndex(e=>e.id===it.eng)+1)%es.length].id}
+ else if(D.dact==='switch')draft.items[i]=it.type==='rec'?{type:'todo',text:it.text,date:today()}:{type:'rec',text:it.text,eng:classify(it.text)||'LE',start:null,end:new Date(),est:false,check:null};
+ if(!draft.items.length){draft=null;$('#dlg').close()}else showDraft()}
+async function commit(){const d=draft;draft=null;let nr=0,nt=0,nc=0;const done=t=>{const x=S.todos.find(o=>o.id===t.id);if(x&&!x.done){x.done=true;x.doneAt=new Date().toISOString();nc++}};
+ if(d.items.some(i=>i.type==='rec'))for(const ph of pendingPhotos)await kset('photo:'+ph.id,ph.data);
+ for(const it of d.items){
+  if(it.type==='rec'){const en=makeEntry(it.text,it.eng,it.start,it.end,it.est);if(nr)en.photos=[];S.entries.push(en);nr++;if(it.check)done(it.check)}
+  else if(it.type==='todo'){S.todos.push({id:uid(),date:it.date,text:it.text,engine:classify(it.text),done:false,doneAt:null});nt++}
+  else done(it.todo)}
+ if(d.usesOngoing)S.ongoing=null;
+ await save();if($('#dlg').open)$('#dlg').close();resetComposer();
+ toast([nr&&`기록 ${nr}건`,nt&&`할 일 ${nt}개 추가`,nc&&`할 일 ${nc}개 완료`].filter(Boolean).join(', ')+' 저장했어요.')}
 function finishOngoing(){$('#txt').value='끝';submit()}
-function resetComposer(){picked=null;usedVoice=false;pendingPhotos=[];render()}
+function resetComposer(){manual=null;picked=null;usedVoice=false;pendingPhotos=[];render()}
 function addTodo(text,date){text=(text||'').trim();if(!text)return;S.todos.push({id:uid(),date:date||today(),text,engine:classify(text),done:false,doneAt:null});save();toast('할 일을 추가했어요.')}
 
 /* ---------- 음성 ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false;
-function micUI(){const b=$('#mic');if(b){b.classList.toggle('live',listening);b.setAttribute('aria-label',listening?'음성 입력 멈추기':'음성으로 기록하기')}const h=$('#michint');if(h)h.textContent=listening?'듣고 있어요…':'눌러서 말하기'}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false,micStop=false,micBase='',micFinal='',micLive='',silT;
+const SILENCE_MS=4000; // 말이 끊긴 뒤 이만큼 더 기다린다
+function micUI(){const b=$('#mic');if(b){b.classList.toggle('live',listening);b.setAttribute('aria-label',listening?'음성 입력 멈추기':'음성으로 기록하기')}const h=$('#michint');if(h)h.textContent=listening?'듣고 있어요… 다 말했으면 버튼을 눌러요':'눌러서 말하기'}
+function armSilence(ms){clearTimeout(silT);silT=setTimeout(()=>{micStop=true;try{rec.stop()}catch(e){}},ms)}
+function micShow(){const el=$('#txt');if(!el)return;el.value=[micBase,micFinal,micLive].filter(Boolean).join(' ');usedVoice=true;autoPick()}
+function startRec(silent){rec=new SR();rec.lang='ko-KR';rec.interimResults=true;rec.continuous=true;
+ rec.onresult=ev=>{let fin='',inter='';
+  for(const r of ev.results){const t=r[0].transcript.trim();if(!r.isFinal)inter+=' '+t;else fin=fin&&t.startsWith(fin)?t:(fin?fin+' '+t:t)} // 안드로이드는 누적된 문장을 다시 보내기도 한다
+  micLive=(fin+inter).trim();micShow();armSilence(SILENCE_MS)};
+ rec.onend=()=>{micFinal=[micFinal,micLive].filter(Boolean).join(' ');micLive='';
+  if(!micStop){try{startRec(silent);return}catch(e){}}
+  listening=false;clearTimeout(silT);micUI()};
+ rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'||ev.error==='audio-capture'){micStop=true;if(!silent)toast('마이크 권한을 허용해 주세요.')}};
+ rec.start()}
 function toggleMic(silent){if(!SR){if(!silent)toast('이 브라우저는 음성 인식을 지원하지 않아요. 키보드의 마이크를 써 주세요.');return}
- if(listening){rec.stop();return}
- rec=new SR();rec.lang='ko-KR';rec.interimResults=true;rec.continuous=false;const base=$('#txt').value;
- rec.onresult=ev=>{let s='';for(const r of ev.results)s+=r[0].transcript;const el=$('#txt');if(el){el.value=(base?base+' ':'')+s;usedVoice=true;autoPick()}};
- rec.onstart=()=>{listening=true;micUI()};rec.onend=()=>{listening=false;micUI()};
- rec.onerror=ev=>{listening=false;micUI();if(!silent&&ev.error==='not-allowed')toast('마이크 권한을 허용해 주세요.')};
- try{rec.start()}catch(e){}}
+ if(listening){micStop=true;try{rec.stop()}catch(e){}return}
+ micStop=false;micBase=$('#txt').value.trim();micFinal='';micLive='';listening=true;micUI();armSilence(SILENCE_MS+4000);
+ try{startRec(silent)}catch(e){listening=false;clearTimeout(silT);micUI()}}
 function autoPick(){if(picked)return;const c=classify($('#txt').value);document.querySelectorAll('#engchips .chip').forEach(b=>b.classList.toggle('on',b.dataset.e===c))}
 
 /* ---------- 사진 ---------- */
@@ -200,9 +281,10 @@ function vToday(){const d=today(),dt=new Date(),es=entriesOf(d),ts=todosOf(d),pr
  return`<div class="card hero">${mascot(mood)}<div class="grow"><div class="date">${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</div><p class="quote">“${quoteOf(d)}”</p><p class="cheer">${cheer(es.length,pr,dy.condition)}</p></div></div>
  ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
- <div class="card"><div class="row"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기"><span aria-hidden="true">🎤</span></button><div class="grow"><textarea id="txt" placeholder="방금 한 일을 말하거나 적어요. 예) 논문 읽기 1시간 했어" aria-label="기록 내용"></textarea></div></div>
+ <div class="card"><div class="row"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기"><span aria-hidden="true">🎤</span></button><div class="grow"><textarea id="txt" placeholder="방금 한 일을 말하거나 적어요. 예) 12시부터 4시까지 논문 읽고 시스템 만들었어" aria-label="기록 내용"></textarea></div></div>
  <p class="muted" id="michint" style="margin:4px 0 8px">눌러서 말하기</p>
  <div class="chips" id="engchips">${engines().map(e=>`<button class="chip" data-e="${e.id}" style="--c:${e.color}" title="${esc(e.desc)}">${e.id} ${esc(e.name)}</button>`).join('')}</div>
+ <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button>${manual?`<input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto">`:'<span class="muted">지난 일은 눌러서 시간을 정해요</span>'}</div>
  <div class="thumbs" id="pthumbs"></div>
  <div class="row" style="margin-top:10px"><label class="btn ghost" style="margin:0;font-size:15px">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
  <div class="card"><h2>오늘 컨디션</h2><div class="chips">${[[1,'낮음'],[2,'보통'],[3,'좋음']].map(([n,l])=>`<button class="chip ${dy.condition===n?'on':''}" data-cond="${n}">${l}</button>`).join('')}</div></div>
@@ -210,7 +292,12 @@ function vToday(){const d=today(),dt=new Date(),es=entriesOf(d),ts=todosOf(d),pr
  <div class="bar" role="progressbar" aria-valuenow="${Math.round(pr*100)}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><i style="width:${pr*100}%"></i></div>
  <div style="margin-top:8px">${ts.map(todoHtml).join('')}</div>
  <form class="row" id="todoform" style="margin-top:8px"><input type="text" id="todotxt" placeholder="할 일 추가" aria-label="할 일 추가" class="grow"><button class="btn ghost">추가</button></form></div>
- <div class="card"><h2>오늘의 기록</h2>${es.length?es.slice().reverse().map(entryHtml).join(''):'<p class="muted">아직 기록이 없어요.</p>'}</div>`}
+ <div class="card"><h2>오늘의 기록</h2>${es.length?timelineHtml(es):'<p class="muted">아직 기록이 없어요.</p>'}</div>`}
+function timelineHtml(es){const rows=[],gap=(a,b,l)=>`<button class="gap" data-gap="${a}|${b}">＋ ${l}</button>`;let prevEnd=null;
+ for(const e of es){if(e.start&&prevEnd&&new Date(e.start)-prevEnd>=20*60000)rows.push(gap(hm(prevEnd),hm(e.start),`${hm(prevEnd)}–${hm(e.start)} 비어 있음 · 눌러서 채우기`));
+  rows.push(entryHtml(e));const en=new Date(e.end);if(!prevEnd||en>prevEnd)prevEnd=en}
+ const first=es.find(e=>e.start);rows.reverse();rows.push(gap('',first?hm(first.start):'','더 이른 시간 기록하기'));return rows.join('')}
+function rerender(){const el=$('#txt'),keep=el?el.value:'';render();if($('#txt'))$('#txt').value=keep}
 function feedback(d){const es=entriesOf(d),by=sumByEngine(es),tot=Object.values(by).reduce((a,b)=>a+b,0),ts=todosOf(d),dy=day(d),out=[];
  if(!es.length)return['기록이 없는 날이에요. 내일은 한 건만 남겨 봐요.'];
  const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
@@ -343,7 +430,10 @@ ${engines().filter(e=>r.by[e.id]).map(e=>`- ${e.id} ${e.name}: ${fmtMin(r.by[e.i
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset;
- if(D.tab){tab=D.tab;if(tab==='review')viewDate=today();render();scrollTo(0,0)}
+ if(D.dact)draftAct(D);
+ else if(D.act==='manual'){manual=manual?null:{s:'',e:''};rerender()}
+ else if(D.gap!=null){const[a,z]=D.gap.split('|');manual={s:a,e:z};rerender();scrollTo(0,0);if(a&&!listening)toggleMic(true);else if(!a)$('#ms').focus()}
+ else if(D.tab){tab=D.tab;if(tab==='review')viewDate=today();render();scrollTo(0,0)}
  else if(D.act==='mic')toggleMic();
  else if(D.act==='submit')submit();
  else if(D.act==='finish')finishOngoing();
@@ -364,6 +454,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
 document.addEventListener('change',ev=>{const t=ev.target;
  if(t.dataset.todo){const x=S.todos.find(o=>o.id===t.dataset.todo);x.done=t.checked;x.doneAt=t.checked?new Date().toISOString():null;save();const keep=$('#txt')&&$('#txt').value;render();if(keep)$('#txt').value=keep}
  else if(t.id==='photo')addPhoto(t.files[0]);
+ else if(t.id==='ms'&&manual)manual.s=t.value;
+ else if(t.id==='me'&&manual)manual.e=t.value;
  else if(t.dataset.eng){eng(t.dataset.eng).on=t.checked;save()}
  else if(t.id==='rt'){S.settings.reviewTime=t.value||'22:30';save()}
  else if(t.id==='av'){S.settings.autoVoice=t.checked;save()}
