@@ -126,6 +126,26 @@ textarea,input[type=text],input[type=time],input[type=search],select{background:
 .hero.scene .date{font-size:21px;font-weight:700}
 .hero.scene .quote{font-size:13px;margin-top:3px;color:#3C3664}
 .hero.scene .cheer{margin:0;padding:9px 16px 10px;background:var(--card);font-size:13px;font-weight:600;color:var(--accent)}
+/* ===== 버튼과 칩 (v0.13) ===== */
+:root{--lav:#B9A6EA;--lav-ink:#241F45}
+.btn{border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 86%,#fff),var(--accent));box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 4px 12px rgba(var(--shadow),.22);letter-spacing:-.01em;transition:transform .08s}
+.btn:active,.chip:active,.tbtn:active{transform:scale(.97)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid color-mix(in srgb,var(--muted) 45%,transparent);box-shadow:none;font-weight:600}
+.btn.plain{background:none;box-shadow:none}
+.chip{border-radius:12px;border-color:color-mix(in srgb,var(--muted) 35%,transparent);transition:background .12s,transform .08s}
+.chip.on,.chip.on[style*="--c"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:700;box-shadow:0 0 0 3px color-mix(in srgb,var(--lav) 28%,transparent)}
+#engchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.echip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:9px 4px;border-radius:14px;background:color-mix(in srgb,var(--bg) 50%,var(--card))}
+.echip b{font-size:15px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.echip small{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;letter-spacing:.14em;color:var(--muted);line-height:1}
+.echip small:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--c)}
+.echip.on small{color:color-mix(in srgb,var(--lav-ink) 70%,transparent)}
+.timectl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.tlabel{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+.tbtn{font-size:13px;padding:6px 12px;min-height:34px;border-radius:999px;color:var(--muted);border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent)}
+.tbtn:after{content:' ›'}
+.tbtn.on{color:var(--ink);border-style:solid;border-color:var(--lav)}
+.timectl input[type=time]{flex:1 1 0;min-width:0;width:auto!important;padding:6px 6px;border-radius:10px;font-size:14px}.timectl{flex-wrap:nowrap}
 </style>
 </head>
 <body>
@@ -135,7 +155,7 @@ textarea,input[type=text],input[type=time],input[type=search],select{background:
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.12.0';
+const APP_VERSION='0.13.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -521,8 +541,8 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
  <div class="card"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><div><div><textarea id="txt" placeholder="" aria-label="기록 내용"></textarea></div></div>
- <div class="chips" id="engchips" style="margin-top:10px">${engines().map(e=>`<button class="chip" data-e="${e.id}" style="--c:${e.color}" title="${esc(e.desc)}">${e.id} ${esc(e.name)}</button>`).join('')}</div>
- <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button>${manual?`<input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto">`:''}</div>
+ <div id="engchips" role="group" aria-label="엔진 고르기">${engines().map(e=>`<button class="chip echip" data-e="${e.id}" style="--c:${e.color}" title="${esc(e.desc)}"><b>${esc(e.name)}</b><small>${e.id}</small></button>`).join('')}</div>
+ <div class="timectl"><span class="tlabel">시간</span><button class="tbtn ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}" aria-label="시간 ${manual?'직접 지정, 누르면 자동':'자동, 누르면 직접 지정'}">${manual?'직접 지정':'자동'}</button>${manual?`<input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto">`:''}</div>
  <div class="thumbs" id="pthumbs"></div>
  <div class="row" style="margin-top:10px"><label class="btn ghost" style="margin:0;font-size:15px">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
  <div class="card"><h2>오늘 컨디션</h2><div class="chips">${[[1,'낮음'],[2,'보통'],[3,'좋음']].map(([n,l])=>`<button class="chip ${dy.condition===n?'on':''}" data-cond="${n}">${l}</button>`).join('')}</div></div>
