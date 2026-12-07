@@ -1,6 +1,6 @@
 // 버전 올리기: node release.js <버전> "<바뀐 점>" ["<바뀐 점 2>" ...]
 // 버전 표기(version.json, index.html, sw.js)와 CHANGELOG를 고치고, 커밋·태그·푸시까지 한다.
-// 태그가 올라가면 GitHub Actions가 릴리스와 APK를 만든다.
+// 마지막에 GitHub Actions의 Release 작업을 실행해 릴리스와 APK를 만든다.
 const fs = require('fs'), { execFileSync } = require('child_process');
 const [version, ...notes] = process.argv.slice(2);
 if (!/^\d+\.\d+\.\d+$/.test(version || '') || !notes.length) { console.error('사용법: node release.js 0.2.1 "바뀐 점"'); process.exit(1); }
@@ -19,4 +19,5 @@ git('-c', 'user.name=lovet0713-sys', '-c', 'user.email=292686745+lovet0713-sys@u
 git('tag', 'v' + version);
 git('push', '-q', 'origin', 'main');
 git('push', '-q', 'origin', 'v' + version); // 태그는 따로 올려야 자동 빌드가 확실히 시작된다
+execFileSync('gh', ['workflow', 'run', 'Release', '--ref', 'main', '-f', 'tag=v' + version], { stdio: 'inherit' }); // 릴리스와 APK 빌드 시작
 console.log('v' + version + ' 올림');

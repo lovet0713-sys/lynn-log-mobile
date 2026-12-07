@@ -15,7 +15,7 @@
 
 - 버전은 `version.json`이 기준이다. 앱 화면(설정 탭 아래), 서비스워커 캐시 이름, APK 버전이 모두 여기서 나온다.
 - 버전을 올릴 때: `node release.js 0.2.1 "바뀐 점"` — 표기와 `CHANGELOG.md`를 고치고 커밋·태그·푸시한다.
-- 태그(`v*`)가 올라가면 GitHub Actions가 릴리스를 만들고 APK를 붙인다(`.github/workflows/release.yml`).
+- 스크립트가 마지막에 GitHub Actions의 Release 작업을 실행해 릴리스를 만들고 APK를 붙인다(`.github/workflows/release.yml`).
 - 숫자 규칙: 고침은 끝자리(0.2.0 → 0.2.1), 기능 추가는 가운데(0.2.0 → 0.3.0), 정식판은 1.0.0.
 
 ## APK

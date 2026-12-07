@@ -1,8 +1,6 @@
-# 버전 태그(v*)가 올라오면 GitHub 릴리스를 만들고, 서명 키가 등록되어 있으면 APK를 빌드해 붙인다.
+# release.js가 버전 태그를 올린 뒤 이 작업을 실행한다. GitHub 릴리스를 만들고, 서명 키가 등록되어 있으면 APK를 빌드해 붙인다.
 name: Release
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
