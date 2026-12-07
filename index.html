@@ -186,6 +186,12 @@ nav button.on .nico{transform:translateY(-1px) scale(1.08)}
 .btn.paper:active{transform:translateY(1px)}
 .row.between{justify-content:space-between}
 .stat b{white-space:nowrap;letter-spacing:-.05em;font-size:19px}
+/* v0.19: 시간대별 첫 화면 그림 */
+.hero.scene.ph-night{background:#2A2558}
+.hero.scene.ph-night .htxt{color:#F3EAF8;text-shadow:0 1px 3px rgba(15,12,40,.6)}
+.hero.scene.ph-night .quote{color:#D9CDEB}
+.hero.scene.ph-day{background:#C4D2EC}
+.hero.scene.ph-dawn,.hero.scene.ph-sunset{background:#D9B8CF}
 </style>
 </head>
 <body>
@@ -195,7 +201,7 @@ nav button.on .nico{transform:translateY(-1px) scale(1.08)}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.18.0';
+const APP_VERSION='0.19.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -539,28 +545,46 @@ function cloudSvg(i){const p=CLOUDS[i%3];return`<svg class="cbg" viewBox="0 0 12
 /* 컨디션: 그믐달=낮음, 반달=보통, 보름달=좋음 */
 function moonSvg(n){const lit=['','M16 2A14 14 0 0 0 16 30A8.6 14 0 0 1 16 2Z','M16 2A14 14 0 0 1 16 30Z','M16 2A14 14 0 1 1 16 30A14 14 0 1 1 16 2Z'][n];
  return`<svg viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="mg${n}" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#FFF0D8"/><stop offset=".7" stop-color="#F5C596"/><stop offset="1" stop-color="#E9AC7E"/></radialGradient></defs><circle cx="16" cy="16" r="14" class="mdark"/><path d="${lit}" fill="url(#mg${n})"/></svg>`}
-function sceneSvg(){return`<svg viewBox="0 0 360 176" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-<defs><filter id="pp" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035 .5" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 -.16" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in" result="t"/><feBlend in="SourceGraphic" in2="t" mode="soft-light"/></filter>
+/* 첫 화면 그림: 시간대에 따라 하늘·해·달이 바뀐다 (폰 시계만 쓴다) */
+const SCENES={
+ dawn:{sky:['#C6B4DC','#F6CDBE'],m1:'#B9A3CF',m2:'#9785BD',h1:'#4B6C72',h2:'#3B5860',water:'#6A62A0',glint:'#FFE3CB',body:['sun',150,95,24,'#FFE6C4','#F9B892','#F3A184'],mist:.6},
+ day:{sky:['#A6C0E6','#E2E6F3'],m1:'#A9A6D6',m2:'#8A86C4',h1:'#4F7A78',h2:'#3E6668',water:'#5B6FB0',glint:'#FFF4DC',body:['sun',262,50,21,'#FFFBEA','#FFE9B4','#FFD98E'],mist:.4},
+ sunset:{sky:['#B297CE','#F6B48E'],m1:'#A68CC0',m2:'#8670B0',h1:'#3F5F68',h2:'#2F4A54',water:'#4E4585',glint:'#FFD2A6',body:['sun',262,99,27,'#FFE0B0','#F6A47C','#EC8468'],mist:.5},
+ evening:{sky:['#B6A0D0','#CDB9DE'],m1:'#A796C9',m2:'#8C7DB8',h1:'#3F5F68',h2:'#2F4A54',water:'#463F80',glint:'#F3DFC3',body:['moon',262,74,29,'#FDE9CB','#F5C596','#EDB184'],mist:.55},
+ night:{sky:['#1D1A44','#4A4082'],m1:'#4C4488',m2:'#383270',h1:'#22383F',h2:'#1A2C33',water:'#1F1C4A',glint:'#E9D6BC',body:['moon',262,64,27,'#FDEED6','#F3CBA0','#E6B58C'],mist:.22,dark:1,stars:1}};
+function scenePhase(now=new Date()){const h=now.getHours()+now.getMinutes()/60;return h<5?'night':h<7?'dawn':h<17?'day':h<19?'sunset':h<22?'evening':'night'}
+/* 달의 위상 0~1 (0 삭, .5 보름) */
+function moonAge(now=new Date()){const f=((now-Date.UTC(2000,0,6,18,14))/864e5/29.530588853)%1;return f<0?f+1:f}
+/* 그믐·삭에도 가는 눈썹달은 보이게 한다 */
+const moonShow=f=>Math.min(.94,Math.max(.06,f));
+function moonLit(cx,cy,r,f){const c=Math.cos(2*Math.PI*f),rx=Math.max(.01,Math.abs(c)*r).toFixed(2),wax=f<.5,cres=c>0;
+ return`M${cx} ${cy-r}A${r} ${r} 0 0 ${wax?1:0} ${cx} ${cy+r}A${rx} ${r} 0 0 ${wax===cres?0:1} ${cx} ${cy-r}Z`}
+function sceneSvg(now=new Date()){const P=SCENES[scenePhase(now)],[kind,cx,cy,r,c0,c1,c2]=P.body,dx=cx-262;
+ const body=kind==='sun'?`<circle cx="${cx}" cy="${cy}" r="${r+9}" fill="${c0}" opacity=".28" filter="url(#mist)"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#mo)" filter="url(#ps)"/>`
+  :`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${P.dark?'#6A62A8':'#DCCBE8'}" opacity="${P.dark?.35:.5}"/><path d="${moonLit(cx,cy,r,moonShow(moonAge(now)))}" fill="url(#mo)" filter="url(#ps)"/>`;
+ const stars=P.stars?'<g fill="#FDE9CB">'+[[150,20,1.2],[190,42,.9],[215,14,1.1],[232,38,.8],[176,66,1],[120,72,.8],[40,80,1],[205,74,.7],[92,84,.9],[306,62,.8],[226,92,.7]].map(([x,y,q],i)=>`<circle cx="${x}" cy="${y}" r="${q}" opacity="${(.55+.4*((i*7)%5)/4).toFixed(2)}"/>`).join('')+'</g>':'';
+ return`<svg viewBox="0 0 360 176" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+<defs><filter id="pp" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035 .5" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 ${P.dark?'.2 -.07':'.55 -.16'}" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in" result="t"/><feBlend in="SourceGraphic" in2="t" mode="soft-light"/></filter>
 <filter id="ps" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#1b1640" flood-opacity=".3"/></filter>
-<filter id="mist"><feGaussianBlur stdDeviation="5"/></filter>
-<radialGradient id="mo" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#FDE9CB"/><stop offset=".7" stop-color="#F5C596"/><stop offset="1" stop-color="#EDB184"/></radialGradient>
-<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B6A0D0"/><stop offset="1" stop-color="#CDB9DE"/></linearGradient></defs>
-<g filter="url(#pp)"><rect width="360" height="176" fill="url(#sk)"/>
-<circle cx="262" cy="74" r="29" fill="url(#mo)" filter="url(#ps)"/>
-<path d="M0 104 L40 86 78 98 120 78 168 100 214 84 262 102 306 80 360 96V140H0Z" fill="#A796C9" filter="url(#ps)"/>
-<ellipse cx="150" cy="112" rx="120" ry="7" fill="#EFE6F6" opacity=".55" filter="url(#mist)"/>
-<path d="M0 118 L52 100 96 114 150 96 202 116 250 104 300 118 360 106V146H0Z" fill="#8C7DB8" filter="url(#ps)"/>
-<ellipse cx="270" cy="124" rx="90" ry="5" fill="#EFE6F6" opacity=".45" filter="url(#mist)"/>
-<path d="M0 126 Q40 112 92 124 T150 128 H0Z" fill="#3F5F68" filter="url(#ps)"/>
-<path d="M360 122 Q322 108 286 120 T236 128 H360Z" fill="#2F4A54" filter="url(#ps)"/>
-<g fill="#2F4A54"><path d="M318 112l5-9 5 9zM320 106l3-6 3 6z"/><path d="M336 110l4-8 4 8zM337.5 105l2.5-5 2.5 5z"/></g>
-<rect y="127" width="360" height="49" fill="#463F80"/>
-<g fill="#F3DFC3" opacity=".92"><path d="M236 132q26-3 52 0-26 3-52 0z"/><path d="M226 139q30-3 62 0-32 3-62 0z"/><path d="M244 146q24-3 50 0-26 3-50 0z"/><path d="M222 154q34-4 70 0-36 4-70 0z"/><path d="M240 163q30-4 64 0-34 4-64 0z"/><path d="M214 171q40-4 84 0-44 4-84 0z"/></g>
+<filter id="mist" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+<radialGradient id="mo" gradientUnits="userSpaceOnUse" cx="${cx-r*.2}" cy="${cy-r*.3}" r="${r*1.5}"><stop offset="0" stop-color="${c0}"/><stop offset=".7" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient>
+<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.sky[0]}"/><stop offset="1" stop-color="${P.sky[1]}"/></linearGradient></defs>
+<g filter="url(#pp)"><rect width="360" height="176" fill="url(#sk)"/>${stars}
+${body}
+<path d="M0 104 L40 86 78 98 120 78 168 100 214 84 262 102 306 80 360 96V140H0Z" fill="${P.m1}" filter="url(#ps)"/>
+<ellipse cx="150" cy="112" rx="120" ry="7" fill="#EFE6F6" opacity="${P.mist}" filter="url(#mist)"/>
+<path d="M0 118 L52 100 96 114 150 96 202 116 250 104 300 118 360 106V146H0Z" fill="${P.m2}" filter="url(#ps)"/>
+<ellipse cx="270" cy="124" rx="90" ry="5" fill="#EFE6F6" opacity="${(P.mist*.8).toFixed(2)}" filter="url(#mist)"/>
+<path d="M0 126 Q40 112 92 124 T150 128 H0Z" fill="${P.h1}" filter="url(#ps)"/>
+<path d="M360 122 Q322 108 286 120 T236 128 H360Z" fill="${P.h2}" filter="url(#ps)"/>
+<g fill="${P.h2}"><path d="M318 112l5-9 5 9zM320 106l3-6 3 6z"/><path d="M336 110l4-8 4 8zM337.5 105l2.5-5 2.5 5z"/></g>
+<rect y="127" width="360" height="49" fill="${P.water}"/>
+<g fill="${P.glint}" opacity="${P.dark?.8:.92}" transform="translate(${dx} 0)"><path d="M236 132q26-3 52 0-26 3-52 0z"/><path d="M226 139q30-3 62 0-32 3-62 0z"/><path d="M244 146q24-3 50 0-26 3-50 0z"/><path d="M222 154q34-4 70 0-36 4-70 0z"/><path d="M240 163q30-4 64 0-34 4-64 0z"/><path d="M214 171q40-4 84 0-44 4-84 0z"/></g>
 <g filter="url(#ps)"><path d="M58 150h34l-8 9h-18z" fill="#F6ECDD"/><path d="M75 136v14h-12z" fill="#FBF4E8"/><path d="M75 136v14h11z" fill="#E6D8C4"/></g>
-<path d="M60 162q16-2 30 0" stroke="#F3DFC3" stroke-width="1" opacity=".5" fill="none"/>
-<g filter="url(#ps)"><path d="M360 0V46q-30-6-52-22 22 4 36-6-26 2-44-12Q330 8 360 0z" fill="#22404A"/><path d="M360 8q-40 2-74-8h74z" fill="#1B343D"/><path d="M360 30q-22 10-48 6 26-2 48-16z" fill="#2B4E58"/></g>
-<g stroke="#7FA190" stroke-width="1.4" fill="none" stroke-linecap="round"><path d="M12 176q4-22 16-34"/><path d="M20 176q0-18-8-30"/><path d="M28 176q6-16 18-22"/><path d="M340 176q-2-18 8-30"/><path d="M350 176q-6-14-16-20"/></g>
-<g fill="#EBD9BC"><ellipse cx="29" cy="141" rx="2" ry="5" transform="rotate(35 29 141)"/><ellipse cx="11" cy="145" rx="2" ry="5" transform="rotate(-25 11 145)"/><ellipse cx="349" cy="145" rx="2" ry="5" transform="rotate(30 349 145)"/></g></g></svg>`}
+<path d="M60 162q16-2 30 0" stroke="${P.glint}" stroke-width="1" opacity=".5" fill="none"/>
+<g filter="url(#ps)"><path d="M360 0V46q-30-6-52-22 22 4 36-6-26 2-44-12Q330 8 360 0z" fill="${P.dark?'#14272E':'#22404A'}"/><path d="M360 8q-40 2-74-8h74z" fill="${P.dark?'#0F1F25':'#1B343D'}"/><path d="M360 30q-22 10-48 6 26-2 48-16z" fill="${P.dark?'#1B323A':'#2B4E58'}"/></g>
+<g stroke="${P.dark?'#56766A':'#7FA190'}" stroke-width="1.4" fill="none" stroke-linecap="round"><path d="M12 176q4-22 16-34"/><path d="M20 176q0-18-8-30"/><path d="M28 176q6-16 18-22"/><path d="M340 176q-2-18 8-30"/><path d="M350 176q-6-14-16-20"/></g>
+<g fill="${P.dark?'#BFB09A':'#EBD9BC'}"><ellipse cx="29" cy="141" rx="2" ry="5" transform="rotate(35 29 141)"/><ellipse cx="11" cy="145" rx="2" ry="5" transform="rotate(-25 11 145)"/><ellipse cx="349" cy="145" rx="2" ry="5" transform="rotate(30 349 145)"/></g></g></svg>`}
 const MIC_SVG='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.500a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>';
 function mascot(mood){const eyes={sleep:'<path d="M33 52q5 4 10 0M57 52q5 4 10 0" fill="none" stroke="#2B2A28" stroke-width="3" stroke-linecap="round"/>',
  smile:'<circle cx="38" cy="52" r="4" fill="#2B2A28"/><circle cx="62" cy="52" r="4" fill="#2B2A28"/>',
@@ -591,7 +615,7 @@ function todoHtml(t){return`<label class="todo ${t.done?'done':''}" style="margi
 function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=todosOf(d),pr=progOf(d),dy=day(d);
  const mood=!es.length&&!ts.length?'sleep':pr>=1&&ts.length?'star':pr>=.5?'happy':'smile';
  const late=(now.getHours()<DAY_START||`${pad(now.getHours())}:${pad(now.getMinutes())}`>=S.settings.reviewTime)&&!dy.reviewedAt;
- return`<div class="card hero scene">${sceneSvg()}<div class="htxt"><div class="date">${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</div><p class="quote">“${quoteOf(d)}”</p></div><p class="cheer">${cheer(es.length,pr,dy.condition)}</p></div>
+ return`<div class="card hero scene ph-${scenePhase()}">${sceneSvg()}<div class="htxt"><div class="date">${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</div><p class="quote">“${quoteOf(d)}”</p></div><p class="cheer">${cheer(es.length,pr,dy.condition)}</p></div>
  ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
  <div class="card"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><div><div><textarea id="txt" placeholder="" aria-label="기록 내용"></textarea></div></div>
