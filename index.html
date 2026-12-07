@@ -19,6 +19,8 @@ h2{font-size:15px;margin-bottom:10px}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.card.mv{position:relative;padding-top:22px}.card.lift{z-index:30;opacity:.92;box-shadow:0 10px 30px #0009;border-color:var(--accent,#e8795a)}
+.grip{position:absolute;top:0;left:50%;transform:translateX(-50%);width:96px;height:24px;background:none;border:0;padding:0;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center}.grip i{width:40px;height:4px;border-radius:2px;background:var(--muted);opacity:.55}
 .row{display:flex;align-items:center;gap:10px}
 .grow{flex:1;min-width:0}
 .muted{color:var(--muted);font-size:13px}
@@ -70,10 +72,12 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 .due.late{color:var(--accent)}
 .cmp{display:grid;grid-template-columns:22px 1fr 1fr;gap:6px}
 .cmp .hd{font-size:12px;font-weight:700;text-align:center;color:var(--muted);padding-bottom:4px}
-.cmp .col{position:relative;height:960px;border-radius:8px;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 80px);border-bottom:1px solid var(--line)}
-.cmp .hrs{position:relative;height:960px}
+.cmp .col{position:relative;border-radius:8px;border-bottom:1px solid var(--line)}
+.hl{position:absolute;left:0;right:0;height:1px;background:var(--line);pointer-events:none}
+.blk.drag{z-index:5;opacity:1;outline:2px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.45);font-weight:700}
+.cmp .hrs{position:relative}
 .cmp .hrs span{position:absolute;right:0;font-size:10px;color:var(--muted)}
-.blk{position:absolute;border-radius:5px;box-shadow:0 0 0 1px var(--card);background:var(--c);color:#fff;font-size:10px;line-height:1.25;padding:1px 5px;overflow:hidden;text-align:left;white-space:normal;word-break:break-all}
+.blk{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:absolute;border-radius:5px;box-shadow:0 0 0 1px var(--card);background:var(--c);color:#fff;font-size:10px;line-height:1.25;padding:1px 5px;overflow:hidden;text-align:left;white-space:normal;word-break:break-all}
 .blk.plan{opacity:.72}
 .cmprow{display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:center;font-size:12px;margin:8px 0}
 .cmprow .bar{height:7px;margin:2px 0}
@@ -88,7 +92,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.7.2';
+const APP_VERSION='0.8.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -447,26 +451,55 @@ function rangeDates(){const t=pdate(today());let a,b;if(range==='week'){const of
 function rangeStats(){const[a,b]=rangeDates(),es=S.entries.filter(e=>e.date>=a&&e.date<=b),ts=S.todos.filter(t=>t.date>=a&&t.date<=b),by=sumByEngine(es);
  return{a,b,es,ts,by,tot:Object.values(by).reduce((x,y)=>x+y,0),days:new Set(es.map(e=>e.date)).size}}
 /* ---------- 계획과 실제 비교 (하루는 새벽 4시부터) ---------- */
-let cmpDate=null;const CH=960,MINB=20; // 한 시간에 40px. 짧은 블록도 글씨가 보이도록 최소 20분 높이로 그린다
+let cmpDate=null,cmpScale=null;const HH=40,HS=12,MINB=20; // 한 시간 40px, 수면만 있는 시간은 12px로 줄인다. 짧은 블록도 최소 20분 높이
 const offMin=(dt,d)=>Math.round((new Date(dt)-atOn(d,pad(DAY_START)+':00'))/60000);
+const isSleep=t=>/수면|취침|밤잠|잠자/.test(t);
+const mm2hm=m=>{const t=(DAY_START*60+Math.round(m))%1440;return pad(Math.floor(t/60))+':'+pad(t%60)};
+/* 세로 눈금: 수면 블록만 있는 시간대는 좁게 그린다 */
+function mkScale(all){const h=[];for(let k=0;k<24;k++){const o=all.filter(x=>x.a<(k+1)*60&&x.b>k*60);h.push(o.length&&o.every(x=>isSleep(x.text))?HS:HH)}
+ const cum=[0];h.forEach(v=>cum.push(cum[cum.length-1]+v));
+ return{cum,H:cum[24],pos:m=>{m=Math.max(0,Math.min(1440,m));const k=Math.min(23,Math.floor(m/60));return cum[k]+(m-k*60)/60*h[k]},
+  inv:y=>{y=Math.max(0,Math.min(cum[24],y));let k=0;while(k<23&&cum[k+1]<=y)k++;return k*60+(y-cum[k])/h[k]*60}}}
 /* 시간이 겹치는 블록은 구글 캘린더처럼 칸을 나눠 나란히 놓는다 */
 function layBlocks(list){const out=[];let cl=[],end=-1;list=list.map(x=>Object.assign(x,{a:Math.max(0,x.a),b:Math.min(1440,x.b)})).filter(x=>x.b>x.a).map(x=>Object.assign(x,{v:Math.max(x.b,x.a+MINB)})).sort((x,y)=>x.a-y.a||y.v-x.v);
  const flush=()=>{const cols=[];for(const it of cl){let c=cols.findIndex(e=>e<=it.a);if(c<0){c=cols.length;cols.push(0)}cols[c]=it.v;it.col=c}cl.forEach(it=>it.n=cols.length);out.push(...cl);cl=[]};
  for(const it of list){if(cl.length&&it.a>=end){flush();end=-1}cl.push(it);end=Math.max(end,it.v)}if(cl.length)flush();return out}
-function blk(x,cls){const g=eng(x.engine),h=(x.v-x.a)/1440*CH-1,w=100/x.n;
- return`<button class="blk ${cls||''}" ${x.attr} style="--c:${g.color};top:${x.a/1440*CH}px;height:${h}px;left:calc(${x.col*w}% + 1px);width:calc(${w}% - 2px)" aria-label="${esc(g.name)} ${esc(x.text)} ${fmtMin(x.b-x.a)}"><b>${g.id}</b> ${esc(x.text)}</button>`}
+function blk(x,cls,sc){const g=eng(x.engine),top=sc.pos(x.a),h=Math.max(4,sc.pos(x.v)-top-1),w=100/x.n;
+ return`<button class="blk ${cls||''}" ${x.attr} data-a="${x.a}" data-b="${x.b}" style="--c:${g.color};top:${top}px;height:${h}px;left:calc(${x.col*w}% + 1px);width:calc(${w}% - 2px)" aria-label="${esc(g.name)} ${esc(x.text)} ${fmtMin(x.b-x.a)}">${h>=11?`<b>${g.id}</b> ${esc(x.text)}`:''}</button>`}
 const planMin=(p,d)=>[offMin(atOn(d,p.start),d),offMin(atOn(d,p.end),d)];
 function cmpHtml(){const d=cmpDate||today(),t=pdate(d),es=entriesOf(d),ps=S.plans.filter(p=>p.date===d),aby=sumByEngine(es.filter(e=>e.start)),pby={};
  ps.forEach(p=>{const[a,b]=planMin(p,d);pby[p.engine]=(pby[p.engine]||0)+Math.max(0,b-a)});
  const mx=Math.max(1,...Object.values(pby),...Object.values(aby)),un=es.filter(e=>!e.start).length,pt=Object.values(pby).reduce((x,y)=>x+y,0),at=Object.values(aby).reduce((x,y)=>x+y,0);
- return`<div class="card"><div class="row" style="margin-bottom:8px"><button class="btn plain" data-cshift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>계획과 실제</b><br><span class="muted">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일${d===today()?' · 오늘':''}</span></div><button class="btn plain" data-cshift="1" aria-label="다음 날">▶</button></div>
+ const P=layBlocks(ps.map(p=>{const[a,b]=planMin(p,d);return{a,b,engine:p.engine,text:p.text,attr:`data-plan="${p.id}"`}})),A=layBlocks(es.filter(e=>e.start).map(e=>({a:offMin(e.start,d),b:offMin(e.end,d),engine:e.engine,text:e.text,attr:`data-edit="${e.id}"`})));
+ const sc=cmpScale=mkScale(P.concat(A)),lines=sc.cum.slice(0,24).map(y=>`<i class="hl" style="top:${y}px"></i>`).join('');
+ return`<div class="row" style="margin-bottom:8px"><button class="btn plain" data-cshift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>계획과 실제</b><br><span class="muted">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일${d===today()?' · 오늘':''}</span></div><button class="btn plain" data-cshift="1" aria-label="다음 날">▶</button></div>
+ <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn ghost" data-act="importcal">캘린더에서 가져오기</button><button class="btn ghost" data-act="addplan">계획 추가</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn plain" data-act="copyplan">전날 계획 가져오기</button>':''}</div>
+ <div style="margin-bottom:12px">${engines().filter(e=>pby[e.id]||aby[e.id]).map(e=>{const p=pby[e.id]||0,a=aby[e.id]||0,df=a-p;return`<div class="cmprow"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div><div class="bar"><i style="--c:${e.color};opacity:.45;width:${p/mx*100}%"></i></div><div class="bar"><i style="--c:${e.color};width:${a/mx*100}%"></i></div><span class="muted" style="font-size:11px">계획 ${p?fmtMin(p):'없음'} · 실제 ${a?fmtMin(a):'없음'}${p&&df?` · ${df>0?'+':'−'}${fmtMin(Math.abs(df))}`:''}</span></div></div>`}).join('')||'<p class="muted">이 날의 계획과 기록이 없어요.</p>'}</div>
  <div class="cmp"><span></span><div class="hd">계획 ${pt?fmtMin(pt):''}</div><div class="hd">실제 ${at?fmtMin(at):''}</div>
- <div class="hrs" aria-hidden="true">${[...Array(13)].map((_,i)=>`<span style="top:${i*80-(i?7:0)-(i===12?7:0)}px">${pad((DAY_START+i*2)%24)}</span>`).join('')}</div>
- <div class="col">${layBlocks(ps.map(p=>{const[a,b]=planMin(p,d);return{a,b,engine:p.engine,text:p.text,attr:`data-plan="${p.id}"`}})).map(x=>blk(x,'plan')).join('')}</div>
- <div class="col">${layBlocks(es.filter(e=>e.start).map(e=>({a:offMin(e.start,d),b:offMin(e.end,d),engine:e.engine,text:e.text,attr:`data-edit="${e.id}"`}))).map(x=>blk(x)).join('')}</div></div>
+ <div class="hrs" aria-hidden="true" style="height:${sc.H}px">${[...Array(13)].map((_,k)=>`<span style="top:${sc.cum[k*2]-(k?7:0)-(k===12?7:0)}px">${pad((DAY_START+k*2)%24)}</span>`).join('')}</div>
+ <div class="col" style="height:${sc.H}px">${lines}${P.map(x=>blk(x,'plan',sc)).join('')}</div>
+ <div class="col" style="height:${sc.H}px">${lines}${A.map(x=>blk(x,'',sc)).join('')}</div></div>
  ${un?`<p class="muted" style="margin-top:6px">시간이 비어 있어 표에 못 넣은 기록 ${un}건</p>`:''}
- <div style="margin-top:10px">${engines().filter(e=>pby[e.id]||aby[e.id]).map(e=>{const p=pby[e.id]||0,a=aby[e.id]||0,df=a-p;return`<div class="cmprow"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div><div class="bar"><i style="--c:${e.color};opacity:.45;width:${p/mx*100}%"></i></div><div class="bar"><i style="--c:${e.color};width:${a/mx*100}%"></i></div><span class="muted" style="font-size:11px">계획 ${p?fmtMin(p):'없음'} · 실제 ${a?fmtMin(a):'없음'}${p&&df?` · ${df>0?'+':'−'}${fmtMin(Math.abs(df))}`:''}</span></div></div>`}).join('')||'<p class="muted">이 날의 계획과 기록이 없어요.</p>'}</div>
- <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn ghost" data-act="importcal">캘린더에서 가져오기</button><button class="btn ghost" data-act="addplan">계획 추가</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn plain" data-act="copyplan">전날 계획 가져오기</button>':''}<span class="grow"></span><span class="muted">블록을 누르면 고쳐요</span></div></div>`}
+ <p class="muted" style="margin-top:8px">블록을 누르면 고치고, 길게 누른 채 위아래로 끌면 시간을 옮겨요.</p>`}
+/* ---------- 블록 끌어 옮기기: 길게 누른 뒤 위아래로 끈다 (5분 단위) ---------- */
+let drag=null,dragJust=false;
+function dragEnd(apply){const g=drag;drag=null;if(!g)return;clearTimeout(g.t);if(!g.on)return;dragJust=true;setTimeout(()=>dragJust=false,450);
+ const a=+g.b.dataset.a;if(!apply||g.na==null||g.na===a){render();return}
+ const d=cmpDate||today(),base=atOn(d,pad(DAY_START)+':00');
+ if(g.b.dataset.edit){const e=S.entries.find(x=>x.id===g.b.dataset.edit);if(e){const dur=new Date(e.end)-new Date(e.start),st=new Date(+base+g.na*60000);e.start=st.toISOString();e.end=new Date(+st+dur).toISOString();e.estimated=false}}
+ else{const p=S.plans.find(x=>x.id===g.b.dataset.plan);if(p){const[pa,pb]=planMin(p,d);p.start=mm2hm(g.na);p.end=mm2hm(Math.min(1439,g.na+(pb-pa)))}}
+ save();render()}
+document.addEventListener('pointerdown',ev=>{const b=ev.target.closest('.blk');if(!b||!cmpScale||drag)return;
+ drag={b,sx:ev.clientX,sy:ev.clientY,id:ev.pointerId,on:false,t:setTimeout(()=>{if(!drag||drag.b!==b)return;drag.on=true;b.classList.add('drag');try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}},350)}});
+document.addEventListener('pointermove',ev=>{if(!drag||ev.pointerId!==drag.id)return;const dy=ev.clientY-drag.sy;
+ if(!drag.on){if(Math.abs(dy)>8||Math.abs(ev.clientX-drag.sx)>8){clearTimeout(drag.t);drag=null}return}
+ const a=+drag.b.dataset.a,dur=+drag.b.dataset.b-a,na=Math.max(0,Math.min(1439-dur,Math.round(cmpScale.inv(cmpScale.pos(a)+dy)/5)*5));drag.na=na;
+ drag.b.style.transform=`translateY(${cmpScale.pos(na)-cmpScale.pos(a)}px)`;drag.b.textContent=mm2hm(na)+'–'+mm2hm(na+dur)});
+document.addEventListener('pointerup',ev=>{if(drag&&ev.pointerId===drag.id)dragEnd(true)});
+document.addEventListener('pointercancel',ev=>{if(drag&&ev.pointerId===drag.id)dragEnd(false)});
+document.addEventListener('touchmove',ev=>{if(drag&&drag.on)ev.preventDefault()},{passive:false}); // 끄는 동안 화면이 스크롤되지 않게
+document.addEventListener('contextmenu',ev=>{if(ev.target.closest&&ev.target.closest('.blk'))ev.preventDefault()});
+document.addEventListener('click',ev=>{if(dragJust&&ev.target.closest&&ev.target.closest('.blk')){ev.stopPropagation();ev.preventDefault()}},true);
 /* ---------- Google Calendar에서 계획 읽기 (읽기 전용, 일정은 기기 밖으로 다시 보내지 않는다) ---------- */
 let gTok=null,gTokExp=0;
 function gisLoad(){return window.google&&google.accounts&&google.accounts.oauth2?Promise.resolve():new Promise((res,rej)=>{const x=document.createElement('script');x.src='https://accounts.google.com/gsi/client';x.onload=res;x.onerror=()=>rej(new Error('gis'));document.head.appendChild(x)})}
@@ -505,11 +538,27 @@ function savePlan(id){const d=cmpDate||today(),a=$('#ps').value,b=$('#pe').value
  const v={start:a,end:b,engine:$('#peng').value,text:$('#ptext').value.trim()||eng($('#peng').value).name},p=S.plans.find(x=>x.id===id);if(p){if(p.source==='gcal'&&p.engine!==v.engine)(S.settings.planMap=S.settings.planMap||{})[p.text]=v.engine;Object.assign(p,v)}else S.plans.push(Object.assign({id:uid(),date:d},v));save();$('#dlg').close();render()}
 function vStats(){const r=rangeStats(),rate=r.ts.length?Math.round(r.ts.filter(t=>t.done).length/r.ts.length*100):0;
  const hits=query?S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50):[];
- return`${cmpHtml()}<div class="card"><div class="chips" style="margin-bottom:12px"><button class="chip ${range==='week'?'on':''}" data-range="week">이번 주</button><button class="chip ${range==='month'?'on':''}" data-range="month">이번 달</button><span class="grow"></span><span class="muted" style="align-self:center">${r.a.slice(5)} ~ ${r.b.slice(5)}</span></div>
- <div class="stat"><div><b>${r.days}일</b><span class="muted">기록한 날</span></div><div><b>${fmtMin(r.tot)}</b><span class="muted">측정된 시간</span></div><div><b>${rate}%</b><span class="muted">할 일 완료</span></div></div></div>
- <div class="card"><h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn ghost" data-act="exportrange" style="margin-top:10px">요약 내보내기</button></div>
- <div class="card"><h2>기록 검색</h2><input type="search" id="q" placeholder="찾을 말" aria-label="기록 검색" value="${esc(query)}">
- <div id="hits">${hitsHtml(hits)}</div></div>`}
+ const C={cmp:cmpHtml(),range:`<div class="chips" style="margin-bottom:12px"><button class="chip ${range==='week'?'on':''}" data-range="week">이번 주</button><button class="chip ${range==='month'?'on':''}" data-range="month">이번 달</button><span class="grow"></span><span class="muted" style="align-self:center">${r.a.slice(5)} ~ ${r.b.slice(5)}</span></div>
+ <div class="stat"><div><b>${r.days}일</b><span class="muted">기록한 날</span></div><div><b>${fmtMin(r.tot)}</b><span class="muted">측정된 시간</span></div><div><b>${rate}%</b><span class="muted">할 일 완료</span></div></div>`,
+ eng:`<h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn ghost" data-act="exportrange" style="margin-top:10px">요약 내보내기</button>`,
+ search:`<h2>기록 검색</h2><input type="search" id="q" placeholder="찾을 말" aria-label="기록 검색" value="${esc(query)}">
+ <div id="hits">${hitsHtml(hits)}</div>`};
+ return statsOrder().map(k=>`<div class="card mv" data-card="${k}"><button class="grip" data-grip aria-label="${CARD_NAMES[k]} 상자 순서 바꾸기"><i></i></button>${C[k]}</div>`).join('')+'<p class="muted" style="text-align:center;font-size:12px">상자 위쪽 손잡이를 잡고 끌면 순서를 바꿀 수 있어요.</p>'}
+/* ---------- 통계 상자 순서 바꾸기: 손잡이를 잡고 끈다 ---------- */
+const CARD_DEF=['range','eng','cmp','search'],CARD_NAMES={range:'기간 요약',eng:'엔진별 시간',cmp:'계획과 실제',search:'기록 검색'};
+function statsOrder(){const o=(S.settings.statsOrder||[]).filter(k=>CARD_DEF.includes(k));CARD_DEF.forEach(k=>{if(!o.includes(k))o.push(k)});return o}
+let cdrag=null;
+function cardMove(y){const g=cdrag;g.c.style.transform=`translateY(${y-g.sy+scrollY-g.ss}px)`}
+function cardEnd(apply){const g=cdrag;cdrag=null;if(!g)return;clearInterval(g.iv);
+ if(apply){const y=g.ly,up=y<g.sy+g.ss-scrollY,others=[...document.querySelectorAll('#view [data-card]')].filter(x=>x!==g.c);
+  const idx=others.filter(x=>{const q=x.getBoundingClientRect(),m=Math.min(q.height/2,80);return(up?q.bottom-m:q.top+m)<y}).length,o=others.map(x=>x.dataset.card);o.splice(idx,0,g.c.dataset.card);S.settings.statsOrder=o;save()}
+ render()}
+document.addEventListener('pointerdown',ev=>{const h=ev.target.closest&&ev.target.closest('[data-grip]');if(!h||cdrag)return;ev.preventDefault();const c=h.closest('[data-card]');
+ cdrag={c,id:ev.pointerId,sy:ev.clientY,ly:ev.clientY,ss:scrollY};c.classList.add('lift');try{h.setPointerCapture(ev.pointerId)}catch(e){}try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+ cdrag.iv=setInterval(()=>{if(!cdrag)return;const y=cdrag.ly;if(y<90)scrollBy(0,-10);else if(y>innerHeight-150)scrollBy(0,10);else return;cardMove(y)},16)});
+document.addEventListener('pointermove',ev=>{if(!cdrag||ev.pointerId!==cdrag.id)return;cdrag.ly=ev.clientY;cardMove(ev.clientY)});
+document.addEventListener('pointerup',ev=>{if(cdrag&&ev.pointerId===cdrag.id)cardEnd(true)});
+document.addEventListener('pointercancel',ev=>{if(cdrag&&ev.pointerId===cdrag.id)cardEnd(false)});
 function hitsHtml(hits){return query?(hits.length?hits.map(e=>`<p class="muted" style="margin-top:10px">${e.date}</p>${entryHtml(e)}`).join(''):'<p class="muted" style="margin-top:10px">찾은 기록이 없어요.</p>'):''}
 function vSettings(){return`<div class="card"><h2>엔진</h2>${S.settings.engines.map(e=>`<label class="todo" style="margin:0;color:inherit;font-size:15px"><input type="checkbox" data-eng="${e.id}" ${e.on?'checked':''}><span class="tag" style="--c:${e.color};margin:0">${e.id}</span><span class="grow">${esc(e.name)} <span class="muted">${esc(e.desc)}</span></span></label>`).join('')}</div>
  <div class="card"><h2>저녁 회고</h2><label for="rt">돌아보기 안내 시각</label><input type="time" id="rt" value="${S.settings.reviewTime}">
