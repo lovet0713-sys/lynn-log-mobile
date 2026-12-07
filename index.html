@@ -172,6 +172,20 @@ nav button b{display:block;line-height:0}
 .nico{width:30px;height:30px;overflow:visible;transition:opacity .2s,filter .2s,transform .2s}
 nav button:not(.on) .nico{opacity:.72;filter:saturate(.6)}
 nav button.on .nico{transform:translateY(-1px) scale(1.08)}
+/* ===== v0.17: 한 덩어리 캘리그라피, 종이 버튼 ===== */
+.calli{position:relative;padding:20px 16px 14px;margin:2px 0 4px;border-radius:5px 9px 8px 6px;color:#221E1A;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .22' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .24 0 0 0 .22 -.06'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E"),radial-gradient(130% 100% at 50% 40%,transparent 55%,rgba(150,115,60,.16)),#F7EFDB;box-shadow:0 4px 12px rgba(0,0,0,.25),inset 0 0 0 1px rgba(160,130,80,.2)}
+.cblock{width:min(250px,100%);margin:0 auto;font-family:'Yeon Sung','Nanum Brush Script','Nanum Pen Script',cursive}
+.cl{white-space:nowrap;line-height:.98;letter-spacing:-.02em;text-shadow:0 0 1px rgba(34,30,26,.35)}
+.cl span{display:inline-block}
+.cl.key{color:color-mix(in srgb,var(--c) 78%,#1B1838);text-shadow:none}
+.cl:nth-child(3n){color:color-mix(in srgb,var(--c) 55%,#221E1A)}
+.csign{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;font-family:'Nanum Brush Script','Nanum Pen Script',cursive;font-size:19px;color:#4A4038}
+.csign .seal{position:static;transform:rotate(-5deg)}
+.btn.paper{display:inline-flex;align-items:center;gap:7px;padding:9px 15px 9px 11px;min-height:42px;font-family:'Gowun Batang',serif;font-size:14.5px;font-weight:700;letter-spacing:-.02em;color:var(--ink);border-radius:9px 14px 10px 15px;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02 .3' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .12 -.035'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E"),linear-gradient(180deg,color-mix(in srgb,var(--card) 62%,#8E7FD0),color-mix(in srgb,var(--card) 78%,#6E60B8));box-shadow:0 2px 6px rgba(var(--shadow),.3),inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.05)}
+.btn.paper svg{width:18px;height:18px;flex:none;filter:drop-shadow(0 1px 1px rgba(21,18,46,.4))}
+.btn.paper:active{transform:translateY(1px)}
 </style>
 </head>
 <body>
@@ -181,7 +195,7 @@ nav button.on .nico{transform:translateY(-1px) scale(1.08)}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.16.0';
+const APP_VERSION='0.17.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -568,7 +582,7 @@ const NAV_ICON={
  settings:nico('<g filter="url(#pc)">'+[0,60,120].map(a=>'<ellipse cx="14" cy="14" rx="4.2" ry="11" fill="'+(a===60?'#9C88DA':'#B9A6EA')+'" transform="rotate('+a+' 14 14)"/>').join('')+'</g><circle cx="14" cy="14" r="4.5" fill="#F4C08F" filter="url(#pc)"/><circle cx="14" cy="14" r="1.6" fill="#5A54A0"/>')};
 function render(){const v=$('#view');
  $('#nav').innerHTML=NAV_DEFS+[['today','오늘'],['review','회고'],['stats','통계'],['settings','설정']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-tab="${k}" ${tab===k?'aria-current="page"':''}><b aria-hidden="true">${NAV_ICON[k]}</b>${l}</button>`).join('');
- v.innerHTML={today:vToday,review:vReview,stats:vStats,settings:vSettings}[tab]();if(tab==='stats'&&S.settings.gcid)gisLoad().catch(()=>{});micUI();if(tab==='today'&&S.ongoing)tick()}
+ v.innerHTML={today:vToday,review:vReview,stats:vStats,settings:vSettings}[tab]();if(tab==='stats'&&S.settings.gcid)gisLoad().catch(()=>{});micUI();if(tab==='today'&&S.ongoing)tick();if(tab==='review')fitCalli()}
 function progOf(d){const t=todosOf(d);return t.length?t.filter(x=>x.done).length/t.length:0}
 function entryHtml(e){const g=eng(e.engine);return`<button class="entry" data-edit="${e.id}"><span class="tag" style="--c:${g.color}">${esc(g.id)}</span><span class="grow"><span class="time">${e.start?hm(e.start)+'–':''}${hm(e.end)} · ${e.estimated?'약 ':''}${fmtMin(e.minutes)}${e.minutes==null?' · 눌러서 입력':''}${e.photos&&e.photos.length?' · 사진 '+e.photos.length:''}${e.needs_check?' · <b style="color:var(--accent)">확인 필요</b>':''}</span><br>${esc(e.text)}</span></button>`}
 function dueHtml(t){const d=today();if(t.date===d)return'';const p=pdate(t.date),md=(p.getMonth()+1)+'/'+p.getDate();
@@ -617,9 +631,13 @@ function kwClean(w){w=w.replace(/[^가-힣a-zA-Z0-9]/g,'');if(/^[a-zA-Z0-9]+$/.t
 function kwOf(es){const m={};for(const e of es){const mins=e.start?Math.max(5,Math.round((new Date(e.end)-new Date(e.start))/60000)):10;
   for(const w of new Set(e.text.split(/[\s,·\/()]+/).map(kwClean).filter(w=>w&&!KW_STOP.has(w))))m[w]=(m[w]||0)+mins}
  return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,14)}
-function brushLoad(){if($('#brfont'))return;const l=document.createElement('link');l.id='brfont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&display=swap';document.head.appendChild(l)}
-function cloudHtml(es,color){const k=kwOf(es);if(!k.length)return'';brushLoad();const mx=k[0][1],ord=k.map((x,i)=>[x,i]).sort((a,b)=>((a[1]*7+3)%5)-((b[1]*7+3)%5)||a[1]-b[1]); // 큰 낱말이 가운데쯤 오게 섞는다
- return`<div class="cloud calli" style="--c:${color}" role="img" aria-label="많이 나온 낱말: ${esc(k.slice(0,5).map(x=>x[0]).join(', '))}">${ord.map(([[w,v],i])=>{const r=Math.sqrt(v/mx);return`<span style="font-size:${Math.round(21+35*r)}px;opacity:${(.42+.58*r).toFixed(2)};transform:rotate(${i<1?-2:[-5,3,0,-3,5][i%5]}deg)" title="${fmtMin(v)}">${esc(w)}</span>`}).join('')}<i class="seal" aria-hidden="true">${esc(es[0].engine)}</i></div>`}
+function brushLoad(){if($('#brfont'))return;const l=document.createElement('link');l.id='brfont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Yeon+Sung&family=Nanum+Brush+Script&display=swap';document.head.appendChild(l);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>setTimeout(fitCalli,50))}
+/* 낱말을 줄로 묶는다: 첫 줄은 가장 큰 낱말 하나, 아래로 갈수록 여러 낱말을 작게. 줄마다 너비를 맞춰 한 덩어리가 되게 한다 */
+function calliLines(k){const lines=[[k[0][0]]];let i=1,target=4;while(i<k.length&&lines.length<6){const ln=[];let n=0;while(i<k.length&&(n<target||!ln.length)){ln.push(k[i][0]);n+=k[i][0].length+1;i++}lines.push(ln);target+=2}return lines}
+function cloudHtml(es,color){const k=kwOf(es).slice(0,12);if(!k.length)return'';brushLoad();const g=eng(es[0].engine),mins=es.reduce((a,e)=>a+(e.start?Math.round((new Date(e.end)-new Date(e.start))/60000):0),0),W=[1,.9,1,.84,.96,.88];
+ return`<div class="calli" style="--c:${color}" role="img" aria-label="많이 나온 낱말: ${esc(k.slice(0,5).map(x=>x[0]).join(', '))}"><div class="cblock">${calliLines(k).map((ln,j)=>{const t=ln.join(' ');return`<div class="cl ${j<1?'key':''}" data-w="${W[j%6]}" style="font-size:${Math.max(18,Math.min(66,Math.round(230*W[j%6]/(t.length*.82))))}px;opacity:${j<1?1:(1-.06*j).toFixed(2)}"><span>${esc(t)}</span></div>`}).join('')}
+ <div class="csign"><span>${esc(g.name)}${mins?' · '+fmtMin(mins):''}</span><i class="seal" aria-hidden="true">${esc(g.id)}</i></div></div></div>`}
+function fitCalli(){document.querySelectorAll('.calli .cblock').forEach(b=>{const W=b.clientWidth;if(!W)return;b.querySelectorAll('.cl').forEach(l=>{const sp=l.firstElementChild;l.style.fontSize='40px';const w=sp.getBoundingClientRect().width;if(w)l.style.fontSize=Math.max(16,Math.min(70,40*W*(+l.dataset.w)/w)).toFixed(1)+'px'})})}
 function engineDrop(es){const by=sumByEngine(es),tot=Object.values(by).reduce((a,b)=>a+b,0),max=Math.max(1,...Object.values(by)),list=engines().filter(e=>es.some(x=>x.engine===e.id));
  if(!list.length)return'<p class="muted">기록이 없어요.</p>';if(openEng&&!list.some(e=>e.id===openEng))openEng=null;
  return list.map(e=>{const mine=es.filter(x=>x.engine===e.id),v=by[e.id]||0,op=openEng===e.id;
@@ -671,7 +689,7 @@ function cmpHtml(){const d=cmpDate||today(),t=pdate(d),es=entriesOf(d),ps=S.plan
  const P=layBlocks(ps.map(p=>{const[a,b]=planMin(p,d);return{a,b,engine:p.engine,text:p.text,attr:`data-plan="${p.id}"`}})),A=layBlocks(es.filter(e=>e.start).map(e=>({a:offMin(e.start,d),b:offMin(e.end,d),engine:e.engine,text:e.text,attr:`data-edit="${e.id}"`})));
  const sc=cmpScale=mkScale(P.concat(A)),lines=sc.cum.slice(0,24).map(y=>`<i class="hl" style="top:${y}px"></i>`).join('');
  return`<div class="row" style="margin-bottom:8px"><button class="btn plain" data-cshift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>계획과 실제</b><br><span class="muted">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일${d===today()?' · 오늘':''}</span></div><button class="btn plain" data-cshift="1" aria-label="다음 날">▶</button></div>
- <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn ghost" data-act="importcal">캘린더에서 가져오기</button><button class="btn ghost" data-act="addplan">계획 추가</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn plain" data-act="copyplan">전날 계획 가져오기</button>':''}</div>
+ <div class="row" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn paper" data-act="importcal"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5" fill="#F6ECDD"/><rect x="3" y="4.5" width="14" height="4" rx="2" fill="#F4C08F"/><path d="M7 2.500v4M13 2.500v4" stroke="#5A54A0" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="12.5" r="2" fill="#8672CC"/></svg>캘린더에서 가져오기</button><button class="btn paper" data-act="addplan"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="#F4C08F"/><path d="M10 6.500v7M6.5 10h7" stroke="#3A3470" stroke-width="1.8" stroke-linecap="round"/></svg>계획 추가</button>${!ps.length&&S.plans.some(p=>p.date===addDays(d,-1))?'<button class="btn plain" data-act="copyplan">전날 계획 가져오기</button>':''}</div>
  <div style="margin-bottom:12px">${engines().filter(e=>pby[e.id]||aby[e.id]).map(e=>{const p=pby[e.id]||0,a=aby[e.id]||0,df=a-p;return`<div class="cmprow"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div><div class="bar"><i style="--c:${e.color};opacity:.45;width:${p/mx*100}%"></i></div><div class="bar"><i style="--c:${e.color};width:${a/mx*100}%"></i></div><span class="muted" style="font-size:11px">계획 ${p?fmtMin(p):'없음'} · 실제 ${a?fmtMin(a):'없음'}${p&&df?` · ${df>0?'+':'−'}${fmtMin(Math.abs(df))}`:''}</span></div></div>`}).join('')||'<p class="muted">이 날의 계획과 기록이 없어요.</p>'}</div>
  <div class="cmp"><span></span><div class="hd">계획 ${pt?fmtMin(pt):''}</div><div class="hd">실제 ${at?fmtMin(at):''}</div>
  <div class="hrs" aria-hidden="true" style="height:${sc.H}px">${[...Array(13)].map((_,k)=>`<span style="top:${sc.cum[k*2]-(k?7:0)-(k===12?7:0)}px">${pad((DAY_START+k*2)%24)}</span>`).join('')}</div>
@@ -737,7 +755,7 @@ function vStats(){const r=rangeStats(),rate=r.ts.length?Math.round(r.ts.filter(t
  const hits=query?S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50):[];
  const C={cmp:cmpHtml(),range:`<div class="chips" style="margin-bottom:12px"><button class="chip ${range==='week'?'on':''}" data-range="week">이번 주</button><button class="chip ${range==='month'?'on':''}" data-range="month">이번 달</button><span class="grow"></span><span class="muted" style="align-self:center">${r.a.slice(5)} ~ ${r.b.slice(5)}</span></div>
  <div class="stat"><div><b>${r.days}일</b><span class="muted">기록한 날</span></div><div><b>${fmtMin(r.tot)}</b><span class="muted">측정된 시간</span></div><div><b>${rate}%</b><span class="muted">할 일 완료</span></div></div>`,
- eng:`<h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn ghost" data-act="exportrange" style="margin-top:10px">요약 내보내기</button>`,
+ eng:`<h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn paper" data-act="exportrange" style="margin-top:10px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9.500v6a1.5 1.5 0 0 0 1.5 1.500h9a1.5 1.5 0 0 0 1.5-1.500v-6z" fill="#F6ECDD"/><path d="M10 12.500V3M6.5 6.200L10 2.800l3.5 3.4" fill="none" stroke="#F4C08F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>요약 내보내기</button>`,
  search:`<h2>기록 검색</h2><input type="search" id="q" placeholder="찾을 말" aria-label="기록 검색" value="${esc(query)}">
  <div id="hits">${hitsHtml(hits)}</div>`};
  return statsOrder().map(k=>`<div class="card mv" data-card="${k}"><button class="grip" data-grip aria-label="${CARD_NAMES[k]} 상자 순서 바꾸기"><i></i></button>${C[k]}</div>`).join('')}
