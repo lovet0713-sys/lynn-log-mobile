@@ -34,7 +34,8 @@ button{cursor:pointer;border:0;background:none}
 .chip.on{color:#fff;border-color:transparent;background:var(--c,var(--accent))}
 textarea,input[type=text],input[type=time],input[type=search],select{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
 textarea{min-height:76px;resize:vertical}
-.mic{width:64px;height:64px;border-radius:50%;background:var(--accent);color:#fff;font-size:26px;flex:none;display:grid;place-items:center;box-shadow:0 4px 14px rgba(232,121,90,.4)}
+.michero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 14px}
+.mic{width:120px;height:120px;border-radius:50%;background:var(--accent);color:#fff;font-size:50px;flex:none;display:grid;place-items:center;box-shadow:0 4px 14px rgba(232,121,90,.4)}
 .mic.live{animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.1);box-shadow:0 0 0 12px rgba(232,121,90,.15)}}
 @media (prefers-reduced-motion:reduce){.mic.live{animation:none;outline:4px solid var(--soft)}}
@@ -92,7 +93,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.8.0';
+const APP_VERSION='0.9.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -353,7 +354,14 @@ function addTodo(text,date){text=(text||'').trim();if(!text)return;S.todos.push(
 /* ---------- 음성 ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false,micStop=false,micBase='',micFinal='',micLive='',silT;
 const SILENCE_MS=4000; // 말이 끊긴 뒤 이만큼 더 기다린다
-function micUI(){const b=$('#mic');if(b){b.classList.toggle('live',listening);b.setAttribute('aria-label',listening?'음성 입력 멈추기':'음성으로 기록하기')}const h=$('#michint');if(h)h.textContent=listening?'듣고 있어요… 다 말했으면 버튼을 눌러요':'눌러서 말하기'}
+/* 듣는 동안 화면이 꺼지지 않게 (Screen Wake Lock). 거절되면 조용히 넘어간다 */
+let wl=null,wlBusy=false;
+async function wakeSync(){if(wlBusy||!navigator.wakeLock)return;wlBusy=true;let ok=true;
+ try{if(listening&&!wl&&document.visibilityState==='visible'){const w=await navigator.wakeLock.request('screen');wl=w;w.addEventListener('release',()=>{if(wl===w)wl=null})}
+  if(!listening&&wl){const w=wl;wl=null;await w.release()}}catch(e){ok=false}
+ wlBusy=false;if(ok&&(listening?!wl&&document.visibilityState==='visible':!!wl))setTimeout(wakeSync,200)} // 기다리는 사이 상태가 바뀌었으면 한 번 더 맞춘다
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wakeSync()});
+function micUI(){wakeSync();const b=$('#mic');if(b){b.classList.toggle('live',listening);b.setAttribute('aria-label',listening?'음성 입력 멈추기':'음성으로 기록하기')}const h=$('#michint');if(h)h.textContent=listening?'듣고 있어요… 다 말했으면 버튼을 눌러요':'눌러서 말하기'}
 function armSilence(ms){clearTimeout(silT);silT=setTimeout(()=>{micStop=true;try{rec.stop()}catch(e){}},ms)}
 function micShow(){const el=$('#txt');if(!el)return;el.value=[micBase,micFinal,micLive].filter(Boolean).join(' ');usedVoice=true;autoPick()}
 function startRec(silent){rec=new SR();rec.lang='ko-KR';rec.interimResults=true;rec.continuous=true;
@@ -406,9 +414,8 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  return`<div class="card hero">${mascot(mood)}<div class="grow"><div class="date">${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</div><p class="quote">“${quoteOf(d)}”</p><p class="cheer">${cheer(es.length,pr,dy.condition)}</p></div></div>
  ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
- <div class="card"><div class="row"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기"><span aria-hidden="true">🎤</span></button><div class="grow"><textarea id="txt" placeholder="방금 한 일을 말하거나 적어요. 예) 12시부터 4시까지 논문 읽고 시스템 만들었어" aria-label="기록 내용"></textarea></div></div>
- <p class="muted" id="michint" style="margin:4px 0 8px">눌러서 말하기</p>
- <div class="chips" id="engchips">${engines().map(e=>`<button class="chip" data-e="${e.id}" style="--c:${e.color}" title="${esc(e.desc)}">${e.id} ${esc(e.name)}</button>`).join('')}</div>
+ <div class="card"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기"><span aria-hidden="true">🎤</span></button><p class="muted" id="michint">눌러서 말하기</p></div><div><div><textarea id="txt" placeholder="방금 한 일을 말하거나 적어요. 예) 12시부터 4시까지 논문 읽고 시스템 만들었어" aria-label="기록 내용"></textarea></div></div>
+ <div class="chips" id="engchips" style="margin-top:10px">${engines().map(e=>`<button class="chip" data-e="${e.id}" style="--c:${e.color}" title="${esc(e.desc)}">${e.id} ${esc(e.name)}</button>`).join('')}</div>
  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button>${manual?`<input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto">`:'<span class="muted">지난 일은 눌러서 시간을 정해요</span>'}</div>
  <div class="thumbs" id="pthumbs"></div>
  <div class="row" style="margin-top:10px"><label class="btn ghost" style="margin:0;font-size:15px">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
