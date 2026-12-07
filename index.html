@@ -49,6 +49,11 @@ textarea{min-height:76px;resize:vertical}
 .tag{flex:none;align-self:flex-start;font-size:11px;font-weight:700;color:#fff;background:var(--c);border-radius:8px;padding:3px 7px;margin-top:2px}
 .time{font-size:12px;color:var(--muted)}
 .todo{display:flex;gap:10px;align-items:center;padding:7px 0}
+.diary{--lh:34px;position:relative;margin-bottom:12px;padding:calc(var(--lh)*1) 18px calc(var(--lh)*1) 46px;border-radius:6px 14px 14px 6px;color:#2B3A55;font-family:'Nanum Pen Script','Gaegu',cursive;font-size:25px;line-height:var(--lh);scroll-margin-top:12px;
+ background:linear-gradient(90deg,transparent 34px,#E7A9A0 34px,#E7A9A0 35.5px,transparent 35.5px),repeating-linear-gradient(#FBF6E7 0,#FBF6E7 calc(var(--lh) - 1px),#C9D7E8 calc(var(--lh) - 1px),#C9D7E8 var(--lh));box-shadow:0 6px 18px rgba(0,0,0,.28),inset 0 0 40px rgba(170,140,80,.10)}
+.diary:before{content:'';position:absolute;left:12px;top:0;bottom:0;width:12px;background:radial-gradient(circle 5px at 6px 17px,rgba(0,0,0,.28) 97%,transparent) 0 0/12px 102px repeat-y}
+.diary p{margin:0}.dhead{display:flex;justify-content:space-between;gap:8px;font-size:22px;color:#5B6B86}
+.dq{margin-top:var(--lh)!important;color:#C0563B;font-size:22px}.dt{white-space:pre-wrap;overflow-wrap:anywhere}.dsign{margin-top:var(--lh)!important;text-align:right;font-size:20px;color:#8B97AB}
 .habit{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line)}.habit:first-of-type{border-top:0}
 .hbtn{flex:1;display:flex;align-items:center;gap:10px;padding:9px 0;text-align:left;font-size:15px;min-width:0;background:none;color:inherit}
 .hck{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:14px;font-weight:800;color:#fff}
@@ -101,7 +106,7 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.10.0';
+const APP_VERSION='0.11.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -505,18 +510,26 @@ function engineDrop(es){const by=sumByEngine(es),tot=Object.values(by).reduce((a
  return list.map(e=>{const mine=es.filter(x=>x.engine===e.id),v=by[e.id]||0,op=openEng===e.id;
   return`<button class="erow edrop" data-engopen="${e.id}" aria-expanded="${op}"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div class="bar"><i style="--c:${e.color};width:${v/max*100}%"></i></div><span>${v?fmtMin(v):'시간 미정'} <span aria-hidden="true">${op?'▴':'▾'}</span></span></button>
   ${op?`<div class="epanel" style="--c:${e.color}">${cloudHtml(mine,e.color)}<p class="muted" style="text-align:center;font-size:12px;margin:6px 0 2px">기록 ${mine.length}건${tot&&v?' · 하루 기록의 '+Math.round(v/tot*100)+'%':''} · 글씨가 클수록 시간을 많이 쓴 낱말이에요</p>${mine.map(entryHtml).join('')}</div>`:''}`}).join('')+'<p class="muted" style="font-size:12px;margin-top:8px">엔진을 누르면 무엇에 시간을 썼는지 펼쳐 보여요.</p>'}
-function vReview(){const d=viewDate,t=pdate(d),es=entriesOf(d),ts=todosOf(d),dy=day(d),left=ts.filter(x=>!x.done);
+/* 회고를 저장하면 줄 노트에 손글씨로 적은 일기장처럼 보여 준다 */
+let reviewEdit=false;
+function fontLoad(){if($('#hwfont'))return;const l=document.createElement('link');l.id='hwfont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap';document.head.appendChild(l)}
+function diaryHtml(d,dy){fontLoad();const t=pdate(d),r=dy.review,sec=(k,v)=>v?`<p class="dq">${k}</p><p class="dt">${esc(v)}</p>`:'';
+ return`<div class="diary"><div class="dhead"><span>${t.getFullYear()}년 ${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일</span><span>${dy.condition?'컨디션 '+['','낮음','보통','좋음'][dy.condition]:''}</span></div>
+ ${sec('오늘의 의미',r.focus)}${sec('알게 된 것',r.insight)}${sec('내일 한 가지',r.next)}
+ <p class="dsign">${hm(dy.reviewedAt)}에 적음</p></div>
+ <div class="row" style="margin:-2px 0 12px"><button class="btn ghost" data-act="editreview">고쳐 쓰기</button><button class="btn ghost" data-act="exportday">옵시디언용 내보내기</button></div>`}
+function vReview(){const d=viewDate,t=pdate(d),es=entriesOf(d),ts=todosOf(d),dy=day(d),left=ts.filter(x=>!x.done),diary=!reviewEdit&&dy.reviewedAt&&(dy.review.focus||dy.review.insight||dy.review.next);
  return`<div class="card row"><button class="btn plain" data-shift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일</b>${d===today()?' <span class="muted">오늘</span>':''}</div><button class="btn plain" data-shift="1" aria-label="다음 날" ${d>=today()?'disabled':''}>▶</button></div>
  <div class="card"><h2>오늘의 피드백</h2>${feedback(d).map(x=>`<p style="margin-bottom:6px">${esc(x)}</p>`).join('')}</div>
  ${es.some(e=>e.needs_check)?`<div class="card banner"><h2>확인 필요 ${es.filter(e=>e.needs_check).length}건</h2><p class="muted" style="margin-bottom:6px">물음에 답하지 않고 기본값으로 저장한 기록이에요. 눌러서 확인하고 저장하면 표시가 사라져요.</p>${es.filter(e=>e.needs_check).map(entryHtml).join('')}</div>`:''}
  <div class="card"><h2>엔진별 시간</h2>${engineDrop(es)}</div>
  ${left.length?`<div class="card"><h2>끝내지 못한 일 ${left.length}개</h2>${left.map(x=>`<p>· ${esc(x.text)}</p>`).join('')}<button class="btn ghost" data-act="carry" style="margin-top:10px">내일로 넘기기</button></div>`:''}
- <div class="card"><h2>돌아보기</h2>
+ ${diary?diaryHtml(d,dy):`<div class="card"><h2>돌아보기</h2>
  <label for="rv1">오늘의 의미 — 무엇에 집중한 하루였나요?</label><textarea id="rv1">${esc(dy.review.focus)}</textarea>
  <label for="rv2">알게 된 것</label><textarea id="rv2">${esc(dy.review.insight)}</textarea>
  <label for="rv3">내일 한 가지</label><textarea id="rv3">${esc(dy.review.next)}</textarea>
  <div class="row" style="margin-top:10px"><button class="btn" data-act="savereview">회고 저장</button><button class="btn ghost" data-act="exportday">옵시디언용 내보내기</button></div>
- ${dy.reviewedAt?`<p class="muted" style="margin-top:8px">${hm(dy.reviewedAt)}에 저장했어요.</p>`:''}</div>`}
+ ${dy.reviewedAt?`<p class="muted" style="margin-top:8px">${hm(dy.reviewedAt)}에 저장했어요.</p>`:''}</div>`}`}
 function rangeDates(){const t=pdate(today());let a,b;if(range==='week'){const off=(t.getDay()+6)%7;a=addDays(today(),-off);b=addDays(a,6)}else{a=dstr(new Date(t.getFullYear(),t.getMonth(),1));b=dstr(new Date(t.getFullYear(),t.getMonth()+1,0))}return[a,b]}
 function rangeStats(){const[a,b]=rangeDates(),es=S.entries.filter(e=>e.date>=a&&e.date<=b),ts=S.todos.filter(t=>t.date>=a&&t.date<=b),by=sumByEngine(es);
  return{a,b,es,ts,by,tot:Object.values(by).reduce((x,y)=>x+y,0),days:new Set(es.map(e=>e.date)).size}}
@@ -772,8 +785,9 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(D.act==='closedlg')$('#dlg').close();
  else if(D.act==='saveentry')saveEntry(D.id);
  else if(D.act==='delentry'){if(confirm('이 기록을 삭제할까요?')){const e=S.entries.find(x=>x.id===D.id);for(const p of e.photos||[])kdel('photo:'+p);S.entries=S.entries.filter(x=>x.id!==D.id);save();$('#dlg').close();render()}}
- else if(D.shift){viewDate=addDays(viewDate,+D.shift);render()}
- else if(D.act==='savereview'){const dy=day(viewDate);dy.review={focus:$('#rv1').value.trim(),insight:$('#rv2').value.trim(),next:$('#rv3').value.trim()};dy.reviewedAt=new Date().toISOString();save();render();toast('회고를 저장했어요. 오늘도 수고했어요.')}
+ else if(D.shift){viewDate=addDays(viewDate,+D.shift);reviewEdit=false;render()}
+ else if(D.act==='editreview'){reviewEdit=true;render();const x=$('#rv1');if(x){x.scrollIntoView({block:'center'});x.focus()}}
+ else if(D.act==='savereview'){const dy=day(viewDate);dy.review={focus:$('#rv1').value.trim(),insight:$('#rv2').value.trim(),next:$('#rv3').value.trim()};dy.reviewedAt=new Date().toISOString();reviewEdit=false;save();render();const dg=document.querySelector('.diary');if(dg)dg.scrollIntoView({block:'start',behavior:'smooth'});toast('회고를 저장했어요. 오늘도 수고했어요.')}
  else if(D.act==='carry'){const nx=addDays(viewDate,1);todosOf(viewDate).filter(t=>!t.done).forEach(t=>{t.date=nx;t.carried=(t.carried||0)+1});save();render();toast('내일 할 일로 넘겼어요.')}
  else if(D.act==='exportday')download(viewDate+'.md',dayMd(viewDate));
  else if(D.act==='exportrange'){const r=rangeDates();download(`${r[0]}_${range==='week'?'weekly':'monthly'}_review.md`,rangeMd())}
