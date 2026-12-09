@@ -210,7 +210,7 @@ nav button{min-width:0}
 .tcloud{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 12px;padding:6px 0 2px;font-family:'Gowun Batang',serif;font-weight:700;line-height:1.25}
 /* ===== v0.22: 한지 구름 태그(작게), 작은 달 버튼 ===== */
 #engchips{gap:6px 8px;align-items:center;padding:6px 0 2px}
-#engchips .chip,#engchips .chip:nth-child(n){min-width:0;width:64px;margin-top:0;padding:0;display:grid;place-items:center;grid-auto-flow:column;justify-content:center;font-size:11px;color:#2A2545;text-shadow:0 0 3px rgba(255,255,255,.85),0 0 6px rgba(255,255,255,.6)}
+#engchips .chip,#engchips .chip:nth-child(n){min-width:0;width:64px;margin-top:0;padding:0;display:grid;place-items:center;grid-auto-flow:column;justify-content:center;font-size:12px;color:#2A2545;text-shadow:0 0 3px rgba(255,255,255,.85),0 0 6px rgba(255,255,255,.6)}
 #engchips .cdot{width:4px;height:4px;margin-right:3px}
 img.cbg{object-fit:fill;filter:drop-shadow(0 2px 3px rgba(var(--shadow),.25));transition:filter .25s,opacity .25s;opacity:.92}
 #engchips .chip.on img.cbg{opacity:1;transform:scale(1.14);filter:brightness(1.12) saturate(1.15) drop-shadow(0 0 3px #FFE9C9) drop-shadow(0 0 8px rgba(246,178,120,.95)) drop-shadow(0 0 18px rgba(244,170,110,.7))}
@@ -709,7 +709,7 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
  <div class="card"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><div><div><textarea id="txt" placeholder="" aria-label="기록 내용"></textarea></div></div>
- <div id="engchips" role="group" aria-label="엔진 고르기">${engines().map((e,i)=>`<button class="chip cchip" data-e="${e.id}" style="--c:${e.color};height:${CLOUD_H[i%6]}px" title="${esc(e.desc)}">${cloudSvg(i)}<i class="cdot"></i>${e.id} ${esc(e.name)}</button>`).join('')}</div>
+ <div id="engchips" role="group" aria-label="엔진 고르기">${engines().map((e,i)=>`<button class="chip cchip" data-e="${e.id}" style="--c:${e.color};height:${CLOUD_H[i%6]}px" title="${esc(e.desc)}" aria-label="${e.id} ${esc(e.name)}">${cloudSvg(i)}<i class="cdot"></i>${esc(e.name)}</button>`).join('')}</div>
  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button>${manual?`<input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto">`:''}</div>
  <div class="thumbs" id="pthumbs"></div>
  <div class="row" style="margin-top:10px"><label class="btn paper" style="margin:0">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
