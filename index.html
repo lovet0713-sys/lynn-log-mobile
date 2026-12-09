@@ -225,6 +225,9 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 #engchips{flex-wrap:nowrap}
 #engchips .chip,#engchips .chip:nth-child(n){padding-bottom:5px;flex:1 1 0;width:auto;max-width:51px}
 .thumbs:empty{display:none}
+/* 격언: 그림 왼쪽 아래(3사분면)에 시구처럼 세로로 */
+.hero.scene .pic{position:relative}
+.hero.scene .pic .quote,.hero.scene[class] .pic .quote{position:absolute;left:14px;bottom:9px;margin:0;height:45%;writing-mode:vertical-rl;word-break:keep-all;font-family:'Gowun Batang',serif;font-size:12px;font-weight:700;line-height:1.55;letter-spacing:.1em;color:#FFF4E2;text-shadow:0 1px 2px rgba(20,16,50,.85),0 0 6px rgba(20,16,50,.55)}
 </style>
 </head>
 <body>
@@ -681,7 +684,7 @@ function moonSvg(n){const lit=['','M16 2A14 14 0 0 0 16 30A8.6 14 0 0 1 16 2Z','
 /* 첫 화면 그림: 시간대마다 점토 풍경 그림 한 장 (art/). 글씨 자리를 비우려고 좌우를 뒤집어 소나무를 오른쪽에 둔다 */
 const SCENE_ART={dawn:'dawn',morning:'morning',afternoon:'afternoon',evening:'evening',night:'night'};
 function scenePhase(now=new Date()){const h=now.getHours()+now.getMinutes()/60;return h<5?'night':h<7?'dawn':h<13?'morning':h<17?'afternoon':h<22?'evening':'night'}
-function sceneSvg(now=new Date()){return`<svg viewBox="0 0 360 188" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><image href="art/${SCENE_ART[scenePhase(now)]}.webp" width="360" height="248" transform="translate(360 -28) scale(-1 1)" preserveAspectRatio="xMidYMid slice"/></svg>`}
+function sceneSvg(now=new Date()){return`<svg viewBox="0 0 360 164" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><image href="art/${SCENE_ART[scenePhase(now)]}.webp" width="360" height="248" transform="translate(360 -52) scale(-1 1)" preserveAspectRatio="xMidYMid slice"/></svg>`}
 const MIC_SVG='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.500a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>';
 function mascot(mood){const eyes={sleep:'<path d="M33 52q5 4 10 0M57 52q5 4 10 0" fill="none" stroke="#2B2A28" stroke-width="3" stroke-linecap="round"/>',
  smile:'<circle cx="38" cy="52" r="4" fill="#2B2A28"/><circle cx="62" cy="52" r="4" fill="#2B2A28"/>',
@@ -713,7 +716,7 @@ function todoHtml(t){return`<label class="todo ${t.done?'done':''}" style="margi
 function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=todosOf(d),pr=progOf(d),dy=day(d);
  const mood=!es.length&&!ts.length?'sleep':pr>=1&&ts.length?'star':pr>=.5?'happy':'smile';
  const late=(now.getHours()<DAY_START||`${pad(now.getHours())}:${pad(now.getMinutes())}`>=S.settings.reviewTime)&&!dy.reviewedAt;
- return`<div class="card hero scene ph-${scenePhase()}">${sceneSvg()}<div class="htxt"><div class="date">${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</div><p class="quote">“${quoteOf(d)}”</p></div><p class="cheer">${cheer(es.length,pr,dy.condition)}</p></div>
+ return`<div class="card hero scene ph-${scenePhase()}"><div class="pic">${sceneSvg()}<div class="htxt"><div class="date">${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</div></div><p class="quote">${esc(quoteOf(d).replace(/\.$/,''))}</p></div><p class="cheer">${cheer(es.length,pr,dy.condition)}</p></div>
  ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
  <div class="card"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><div><div><textarea id="txt" placeholder="" aria-label="기록 내용"></textarea></div></div>
