@@ -1,4 +1,5 @@
-# release.js가 버전 태그를 올린 뒤 이 작업을 실행한다. GitHub 릴리스를 만들고, 서명 키가 등록되어 있으면 APK를 빌드해 붙인다.
+# release.js가 버전을 올린 뒤 이 작업을 실행한다. GitHub 릴리스를 만들고, 서명 키가 등록되어 있으면 APK를 빌드해 붙인다.
+# 태그가 아직 없으면 sha로 받은 커밋에 태그를 만들어 릴리스한다(태그를 직접 올릴 수 없는 환경용).
 name: Release
 on:
   workflow_dispatch:
@@ -6,6 +7,9 @@ on:
       tag:
         description: '릴리스 태그 (예: v0.2.0)'
         required: true
+      sha:
+        description: '태그가 아직 없을 때 릴리스할 커밋 (비우면 태그를 그대로 쓴다)'
+        required: false
 permissions:
   contents: write
 jobs:
@@ -19,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ github.event.inputs.sha || github.event.inputs.tag || github.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -40,7 +44,7 @@ jobs:
       - name: 릴리스 만들기
         run: |
           awk -v t="## $TAG" 'index($0,t)==1{on=1;next} /^## v/{on=0} on' CHANGELOG.md > notes.md
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Lynn Log $TAG" --notes-file notes.md
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Lynn Log $TAG" --notes-file notes.md --target "$(git rev-parse HEAD)"
           if [ -n "$KEYSTORE_FILE" ]; then
             cp android/app/build/outputs/apk/release/app-release.apk "LynnLog-$TAG.apk"
             gh release upload "$TAG" "LynnLog-$TAG.apk" --clobber
