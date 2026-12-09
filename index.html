@@ -268,6 +268,15 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
  .blk{background:color-mix(in srgb,var(--c) 58%,#FDE8C8);color:#241F45;text-shadow:none;box-shadow:0 0 0 1px rgba(10,8,30,.5),0 1px 2px rgba(0,0,0,.4)}
  .blk.plan{background:color-mix(in srgb,var(--c) 26%,transparent);color:#EFE8F6;border-color:color-mix(in srgb,var(--c) 55%,#FDE8C8)}
 }
+/* ===== v0.26: 가로 격언, 한지 달 버튼, 한지 메뉴 아이콘 ===== */
+.hero.scene:not(.slim) .pic .quote{left:16px;right:38%;top:41px;bottom:auto;height:auto;max-height:none;writing-mode:horizontal-tb;font-size:13px;line-height:1.45;letter-spacing:0;color:#3C3664;text-shadow:0 0 5px rgba(255,255,255,.55)}
+.hero.scene.ph-night:not(.slim) .pic .quote,.hero.scene.ph-dawn:not(.slim) .pic .quote,.hero.scene.ph-afternoon:not(.slim) .pic .quote{color:#F6EEFA;text-shadow:0 1px 3px rgba(15,12,40,.7)}
+.hero.scene:not(.slim) .pic::after{display:none}
+.mic{background:url(art/moon.png) center/105% 105% no-repeat;color:#3A3470;box-shadow:0 0 0 8px rgba(244,192,143,.12),0 0 30px rgba(244,192,143,.42)}
+@keyframes pulse{50%{transform:scale(1.06);box-shadow:0 0 0 12px rgba(244,192,143,.16),0 0 30px rgba(244,192,143,.6)}}
+img.nico{width:34px;height:34px;object-fit:contain;display:block}
+nav button:not(.on) img.nico{opacity:.7;filter:saturate(.7)}
+.btn{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -277,7 +286,7 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.25.1';
+const APP_VERSION='0.26.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -750,6 +759,7 @@ const NAV_ICON={
  settings:nico('<g filter="url(#pc)">'+[0,60,120].map(a=>'<ellipse cx="14" cy="14" rx="4.2" ry="11" fill="'+(a===60?'#9C88DA':'#B9A6EA')+'" transform="rotate('+a+' 14 14)"/>').join('')+'</g><circle cx="14" cy="14" r="4.5" fill="#F4C08F" filter="url(#pc)"/><circle cx="14" cy="14" r="1.6" fill="#5A54A0"/>')};
 function navH(){const n=document.querySelector('nav');if(n&&n.offsetHeight)document.documentElement.style.setProperty('--navh',n.offsetHeight+'px')}
 addEventListener('resize',navH);
+Object.keys(NAV_ICON).forEach(k=>NAV_ICON[k]='<img class="nico" src="art/nav-'+k+'.png" alt="" aria-hidden="true">');
 function render(){requestAnimationFrame(navH);const v=$('#view');
  $('#nav').innerHTML=NAV_DEFS+[['today','오늘'],['think','생각'],['review','회고'],['stats','통계'],['settings','설정']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-tab="${k}" ${tab===k?'aria-current="page"':''}><b aria-hidden="true">${NAV_ICON[k]}</b>${l}</button>`).join('');
  v.innerHTML={today:vToday,think:vThink,review:vReview,stats:vStats,settings:vSettings}[tab]();if(tab==='stats'&&S.settings.gcid)gisLoad().catch(()=>{});micUI();if(tab==='today'&&S.ongoing)tick();if(tab==='review')fitCalli()}
