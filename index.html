@@ -675,7 +675,9 @@ function moonAge(now=new Date()){const f=((now-Date.UTC(2000,0,6,18,14))/864e5/2
 const moonShow=f=>Math.min(.94,Math.max(.06,f));
 function moonLit(cx,cy,r,f){const c=Math.cos(2*Math.PI*f),rx=Math.max(.01,Math.abs(c)*r).toFixed(2),wax=f<.5,cres=c>0;
  return`M${cx} ${cy-r}A${r} ${r} 0 0 ${wax?1:0} ${cx} ${cy+r}A${rx} ${r} 0 0 ${wax===cres?0:1} ${cx} ${cy-r}Z`}
-function sceneSvg(now=new Date()){const P=SCENES[scenePhase(now)],[kind,cx,cy,r,c0,c1,c2]=P.body,dx=cx-262;
+/* 저녁·밤은 점토 달밤 그림(art/moonlit-clay.webp)을 쓴다. 글씨 자리를 비우려고 좌우를 뒤집어 소나무를 오른쪽에 둔다 */
+function sceneArt(ph){return`<svg viewBox="0 0 360 176" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><image href="art/moonlit-clay.webp" width="360" height="247.6" transform="translate(360 -40) scale(-1 1)" preserveAspectRatio="none"${ph==='night'?' style="filter:brightness(.5) saturate(1.2) hue-rotate(-14deg)"':''}/></svg>`}
+function sceneSvg(now=new Date()){const ph=scenePhase(now);if(ph==='evening'||ph==='night')return sceneArt(ph);const P=SCENES[ph],[kind,cx,cy,r,c0,c1,c2]=P.body,dx=cx-262;
  const body=kind==='sun'?`<circle cx="${cx}" cy="${cy}" r="${r+9}" fill="${c0}" opacity=".28" filter="url(#mist)"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#mo)" filter="url(#ps)"/>`
   :`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${P.dark?'#6A62A8':'#DCCBE8'}" opacity="${P.dark?.35:.5}"/><path d="${moonLit(cx,cy,r,moonShow(moonAge(now)))}" fill="url(#mo)" filter="url(#ps)"/>`;
  const stars=P.stars?'<g fill="#FDE9CB">'+[[150,20,1.2],[190,42,.9],[215,14,1.1],[232,38,.8],[176,66,1],[120,72,.8],[40,80,1],[205,74,.7],[92,84,.9],[306,62,.8],[226,92,.7]].map(([x,y,q],i)=>`<circle cx="${x}" cy="${y}" r="${q}" opacity="${(.55+.4*((i*7)%5)/4).toFixed(2)}"/>`).join('')+'</g>':'';
