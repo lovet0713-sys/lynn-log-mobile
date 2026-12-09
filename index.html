@@ -256,11 +256,12 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 #engchips.etags{display:flex;flex-wrap:nowrap;gap:5px;align-items:stretch;justify-content:stretch;margin-top:10px;padding:0}
 #engchips.etags .chip,#engchips.etags .chip:nth-child(n){flex:1 1 0;min-width:0;width:auto;max-width:none;height:40px;min-height:40px;margin:0;padding:0 2px;display:grid;place-items:center;border:0;border-radius:10px;background:var(--c);color:#fff;font-family:inherit;font-size:13px;font-weight:700;letter-spacing:-.03em;white-space:nowrap;text-shadow:0 1px 1px rgba(20,16,50,.35);box-shadow:0 1px 3px rgba(var(--shadow),.3);animation:none;transition:opacity .2s,transform .2s,box-shadow .2s}
 #engchips.etags:has(.chip.on) .chip:not(.on){opacity:.68}
-#engchips.etags .chip.on,#engchips.etags .chip.on:nth-child(n){color:#fff;transform:translateY(-1px);box-shadow:0 0 0 2.5px var(--moon2),0 0 14px rgba(244,192,143,.75)}
+#engchips.etags .chip.on,#engchips.etags .chip.on:nth-child(n){color:#fff;transform:translateY(-1px);box-shadow:0 0 0 2px var(--card),0 0 0 4.5px var(--accent),0 2px 8px rgba(var(--shadow),.35)}
+@media (prefers-color-scheme:dark){#engchips.etags .chip.on,#engchips.etags .chip.on:nth-child(n){box-shadow:0 0 0 2.5px var(--moon2),0 0 14px rgba(244,192,143,.75)}}
 .inbox .txtwrap textarea{resize:none;overflow-y:auto}
 /* 통계의 계획·실제 블록: 실제는 엔진 색을 달빛에 섞어 밝게, 계획은 같은 색 테두리 */
 .cmp .col{background:var(--soft)}
-.blk{background:color-mix(in srgb,var(--c) 72%,#fff);color:#fff;text-shadow:0 1px 1px rgba(20,16,50,.35);box-shadow:0 0 0 1px var(--soft),0 1px 2px rgba(var(--shadow),.3);font-weight:600}
+.blk{background:color-mix(in srgb,var(--c) 90%,#1E1A45);color:#fff;text-shadow:0 1px 1px rgba(20,16,50,.45);box-shadow:0 0 0 1px var(--soft),0 1px 2px rgba(var(--shadow),.3);font-weight:600}
 .blk.plan{opacity:1;background:color-mix(in srgb,var(--c) 22%,var(--card));color:var(--ink);text-shadow:none;border:1.5px dashed color-mix(in srgb,var(--c) 75%,var(--ink));font-weight:500}
 @media (prefers-color-scheme:dark){
  .cmp .col{background:rgba(10,8,30,.38)}
@@ -276,7 +277,7 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.25.0';
+const APP_VERSION='0.25.1';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
