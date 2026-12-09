@@ -243,6 +243,15 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 .hnav:disabled{opacity:.3}
 .muted.empty{padding:12px 0 8px;text-align:center;font-family:'Gowun Batang',serif;font-size:14px}
 .muted.empty::before{content:"";display:block;width:24px;height:24px;margin:0 auto 9px;border-radius:50%;box-shadow:inset -7px -3px 0 0 var(--moon);opacity:.75}
+/* ===== v0.24: 첫 화면은 기록하기 버튼까지, 달 버튼 둘레 여유 ===== */
+.first{display:flex;flex-direction:column;min-height:calc(100vh - 22px - var(--navh,68px));min-height:calc(100dvh - 22px - env(safe-area-inset-top) - var(--navh,68px));margin-bottom:12px}
+.first>.card{flex:none}
+.first>.card.inbox{flex:1 0 auto;display:flex;flex-direction:column;margin-bottom:0;overflow:hidden;overflow:clip}
+.inbox .michero{flex:1 1 0;justify-content:center;min-height:136px;padding:18px 0 18px}
+.inbox .txtwrap{flex:1 1 0;display:flex;min-height:64px}
+.inbox .txtwrap>div{flex:1;display:flex}
+.inbox .txtwrap textarea{flex:1;height:auto;min-height:64px}
+@keyframes pulse{50%{transform:scale(1.06);box-shadow:0 0 0 12px rgba(244,192,143,.16),0 0 30px rgba(244,192,143,.6),inset -7px -8px 15px rgba(190,120,70,.22)}}
 </style>
 </head>
 <body>
@@ -252,7 +261,7 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.23.0';
+const APP_VERSION='0.24.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -662,7 +671,7 @@ function micUI(){wakeSync();const b=$('#mic');if(b){b.classList.toggle('live',li
 function micOn(){clearTimeout(micReadyT);if(!listening||micReady)return;micReady=true;micUI();try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}}
 function armSilence(ms){clearTimeout(silT);silT=setTimeout(()=>{micStop=true;try{rec.stop()}catch(e){}},ms)}
 function micShow(){const el=$('#txt');if(!el)return;el.value=[micBase,micFinal,micLive].filter(Boolean).join(' ');usedVoice=true;autoPick();
- el.style.height='auto';el.style.height=Math.min(el.scrollHeight+2,200)+'px';el.scrollTop=el.scrollHeight} // 말하는 글을 따라 내려간다
+ const h=Math.min(el.scrollHeight+2,200);if(h>el.offsetHeight)el.style.height=h+'px';el.scrollTop=el.scrollHeight} // 말하는 글을 따라 내려간다
 function startRec(silent){rec=new SR();rec.lang='ko-KR';rec.interimResults=true;rec.continuous=true;rec.onaudiostart=micOn;
  rec.onresult=ev=>{micOn();let fin='',inter='';
   for(const r of ev.results){const t=r[0].transcript.trim();if(!r.isFinal)inter+=' '+t;else fin=fin&&t.startsWith(fin)?t:(fin?fin+' '+t:t)} // 안드로이드는 누적된 문장을 다시 보내기도 한다
@@ -723,7 +732,9 @@ const NAV_ICON={
  review:nico('<rect x="7.5" y="3" width="15" height="20" rx="2" fill="#B9A6EA" transform="rotate(7 15 13)" filter="url(#pc)"/><rect x="5.5" y="4" width="15" height="20" rx="2" fill="#F6ECDD" transform="rotate(-4 13 14)" filter="url(#pc)"/><g stroke="#5A54A0" stroke-width="1.3" stroke-linecap="round" transform="rotate(-4 13 14)"><path d="M8.5 10h9M8.5 13.500h9M8.5 17h5.5"/></g><path d="M17 3.500h3.500v8l-1.750-1.600L17 11.500z" fill="#E08A6E" transform="rotate(-4 13 14)" filter="url(#pc)"/>'),
  stats:nico('<rect x="3.5" y="13" width="6" height="11" rx="1.5" fill="#4E8E90" filter="url(#pc)"/><rect x="11" y="5" width="6" height="19" rx="1.5" fill="#F4C08F" filter="url(#pc)"/><rect x="18.5" y="9.5" width="6" height="14.5" rx="1.5" fill="#B9A6EA" filter="url(#pc)"/><path d="M2 25h24" stroke="#F6ECDD" stroke-width="1.5" stroke-linecap="round"/>'),
  settings:nico('<g filter="url(#pc)">'+[0,60,120].map(a=>'<ellipse cx="14" cy="14" rx="4.2" ry="11" fill="'+(a===60?'#9C88DA':'#B9A6EA')+'" transform="rotate('+a+' 14 14)"/>').join('')+'</g><circle cx="14" cy="14" r="4.5" fill="#F4C08F" filter="url(#pc)"/><circle cx="14" cy="14" r="1.6" fill="#5A54A0"/>')};
-function render(){const v=$('#view');
+function navH(){const n=document.querySelector('nav');if(n&&n.offsetHeight)document.documentElement.style.setProperty('--navh',n.offsetHeight+'px')}
+addEventListener('resize',navH);
+function render(){requestAnimationFrame(navH);const v=$('#view');
  $('#nav').innerHTML=NAV_DEFS+[['today','오늘'],['think','생각'],['review','회고'],['stats','통계'],['settings','설정']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-tab="${k}" ${tab===k?'aria-current="page"':''}><b aria-hidden="true">${NAV_ICON[k]}</b>${l}</button>`).join('');
  v.innerHTML={today:vToday,think:vThink,review:vReview,stats:vStats,settings:vSettings}[tab]();if(tab==='stats'&&S.settings.gcid)gisLoad().catch(()=>{});micUI();if(tab==='today'&&S.ongoing)tick();if(tab==='review')fitCalli()}
 function progOf(d){const t=todosOf(d);return t.length?t.filter(x=>x.done).length/t.length:0}
@@ -734,15 +745,15 @@ function todoHtml(t){return`<label class="todo ${t.done?'done':''}" style="margi
 function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=todosOf(d),pr=progOf(d),dy=day(d);
  const mood=!es.length&&!ts.length?'sleep':pr>=1&&ts.length?'star':pr>=.5?'happy':'smile';
  const late=(now.getHours()<DAY_START||`${pad(now.getHours())}:${pad(now.getMinutes())}`>=S.settings.reviewTime)&&!dy.reviewedAt;
- return`<div class="card hero scene ph-${scenePhase()}"><div class="pic">${sceneSvg()}<div class="htxt"><div class="date">${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</div></div><p class="quote">${esc(quoteOf(d).replace(/\.$/,''))}</p></div><p class="cheer">${cheer(es.length,pr,dy.condition)}</p></div>
+ return`<div class="first"><div class="card hero scene ph-${scenePhase()}"><div class="pic">${sceneSvg()}<div class="htxt"><div class="date">${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</div></div><p class="quote">${esc(quoteOf(d).replace(/\.$/,''))}</p></div><p class="cheer">${cheer(es.length,pr,dy.condition)}</p></div>
  ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
- <div class="card"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><div><div><textarea id="txt" placeholder="" aria-label="기록 내용"></textarea></div></div>
+ <div class="card inbox"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><div class="txtwrap"><div><textarea id="txt" placeholder="" aria-label="기록 내용"></textarea></div></div>
  <div id="engchips" role="group" aria-label="엔진 고르기">${engines().map((e,i)=>`<button class="chip cchip" data-e="${e.id}" style="--c:${e.color};height:${CLOUD_H[i%6]}px" title="${esc(e.desc)}" aria-label="${e.id} ${esc(e.name)}">${cloudSvg(i)}<i class="cdot"></i>${esc(e.name)}</button>`).join('')}</div>
  <div class="row actrow"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button><span class="grow"></span><label class="btn paper" style="margin:0">사진<input type="file" id="photo" accept="image/*" hidden></label><button class="btn" data-act="submit">기록하기</button></div>
  ${manual?`<div class="row" style="margin-top:8px"><input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto"></div>`:''}
  <div class="thumbs" id="pthumbs"></div></div>
- <div class="card"><h2>오늘 컨디션</h2><div class="moons" role="group" aria-label="오늘 컨디션">${[[1,'낮음','그믐달'],[2,'보통','반달'],[3,'좋음','보름달']].map(([n,l,m])=>`<button class="moonbtn ${dy.condition===n?'on':''}" data-cond="${n}" aria-pressed="${dy.condition===n}" aria-label="${l} (${m})">${moonSvg(n)}<span>${l}</span></button>`).join('')}</div></div>
+ </div><div class="card"><h2>오늘 컨디션</h2><div class="moons" role="group" aria-label="오늘 컨디션">${[[1,'낮음','그믐달'],[2,'보통','반달'],[3,'좋음','보름달']].map(([n,l,m])=>`<button class="moonbtn ${dy.condition===n?'on':''}" data-cond="${n}" aria-pressed="${dy.condition===n}" aria-label="${l} (${m})">${moonSvg(n)}<span>${l}</span></button>`).join('')}</div></div>
  <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">할 일</h2><span class="muted">${ts.filter(t=>t.done).length}/${ts.length} · ${Math.round(pr*100)}%</span></div>
  <div class="bar" role="progressbar" aria-valuenow="${Math.round(pr*100)}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><i style="width:${pr*100}%"></i></div>
  <div style="margin-top:8px">${ts.map(todoHtml).join('')}${S.todos.filter(t=>t.date!==d&&(!t.done||(t.doneAt&&ldate(t.doneAt)===d))).sort((a,b)=>a.date.localeCompare(b.date)).map(todoHtml).join('')}</div>
