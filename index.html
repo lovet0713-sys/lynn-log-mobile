@@ -252,6 +252,21 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 .inbox .txtwrap>div{flex:1;display:flex}
 .inbox .txtwrap textarea{flex:1;height:auto;min-height:64px}
 @keyframes pulse{50%{transform:scale(1.06);box-shadow:0 0 0 12px rgba(244,192,143,.16),0 0 30px rgba(244,192,143,.6),inset -7px -8px 15px rgba(190,120,70,.22)}}
+/* ===== v0.25: 엔진 색 네모 태그, 고정 글상자, 캘린더 블록 색 ===== */
+#engchips.etags{display:flex;flex-wrap:nowrap;gap:5px;align-items:stretch;justify-content:stretch;margin-top:10px;padding:0}
+#engchips.etags .chip,#engchips.etags .chip:nth-child(n){flex:1 1 0;min-width:0;width:auto;max-width:none;height:40px;min-height:40px;margin:0;padding:0 2px;display:grid;place-items:center;border:0;border-radius:10px;background:var(--c);color:#fff;font-family:inherit;font-size:13px;font-weight:700;letter-spacing:-.03em;white-space:nowrap;text-shadow:0 1px 1px rgba(20,16,50,.35);box-shadow:0 1px 3px rgba(var(--shadow),.3);animation:none;transition:opacity .2s,transform .2s,box-shadow .2s}
+#engchips.etags:has(.chip.on) .chip:not(.on){opacity:.68}
+#engchips.etags .chip.on,#engchips.etags .chip.on:nth-child(n){color:#fff;transform:translateY(-1px);box-shadow:0 0 0 2.5px var(--moon2),0 0 14px rgba(244,192,143,.75)}
+.inbox .txtwrap textarea{resize:none;overflow-y:auto}
+/* 통계의 계획·실제 블록: 실제는 엔진 색을 달빛에 섞어 밝게, 계획은 같은 색 테두리 */
+.cmp .col{background:var(--soft)}
+.blk{background:color-mix(in srgb,var(--c) 72%,#fff);color:#fff;text-shadow:0 1px 1px rgba(20,16,50,.35);box-shadow:0 0 0 1px var(--soft),0 1px 2px rgba(var(--shadow),.3);font-weight:600}
+.blk.plan{opacity:1;background:color-mix(in srgb,var(--c) 22%,var(--card));color:var(--ink);text-shadow:none;border:1.5px dashed color-mix(in srgb,var(--c) 75%,var(--ink));font-weight:500}
+@media (prefers-color-scheme:dark){
+ .cmp .col{background:rgba(10,8,30,.38)}
+ .blk{background:color-mix(in srgb,var(--c) 58%,#FDE8C8);color:#241F45;text-shadow:none;box-shadow:0 0 0 1px rgba(10,8,30,.5),0 1px 2px rgba(0,0,0,.4)}
+ .blk.plan{background:color-mix(in srgb,var(--c) 26%,transparent);color:#EFE8F6;border-color:color-mix(in srgb,var(--c) 55%,#FDE8C8)}
+}
 </style>
 </head>
 <body>
@@ -261,7 +276,7 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.24.0';
+const APP_VERSION='0.25.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -671,7 +686,7 @@ function micUI(){wakeSync();const b=$('#mic');if(b){b.classList.toggle('live',li
 function micOn(){clearTimeout(micReadyT);if(!listening||micReady)return;micReady=true;micUI();try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}}
 function armSilence(ms){clearTimeout(silT);silT=setTimeout(()=>{micStop=true;try{rec.stop()}catch(e){}},ms)}
 function micShow(){const el=$('#txt');if(!el)return;el.value=[micBase,micFinal,micLive].filter(Boolean).join(' ');usedVoice=true;autoPick();
- const h=Math.min(el.scrollHeight+2,200);if(h>el.offsetHeight)el.style.height=h+'px';el.scrollTop=el.scrollHeight} // 말하는 글을 따라 내려간다
+ if(!el.closest('.inbox')){el.style.height='auto';el.style.height=Math.min(el.scrollHeight+2,200)+'px'}el.scrollTop=el.scrollHeight} // 말하는 글을 따라 내려간다
 function startRec(silent){rec=new SR();rec.lang='ko-KR';rec.interimResults=true;rec.continuous=true;rec.onaudiostart=micOn;
  rec.onresult=ev=>{micOn();let fin='',inter='';
   for(const r of ev.results){const t=r[0].transcript.trim();if(!r.isFinal)inter+=' '+t;else fin=fin&&t.startsWith(fin)?t:(fin?fin+' '+t:t)} // 안드로이드는 누적된 문장을 다시 보내기도 한다
@@ -749,7 +764,7 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
  <div class="card inbox"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><div class="txtwrap"><div><textarea id="txt" placeholder="" aria-label="기록 내용"></textarea></div></div>
- <div id="engchips" role="group" aria-label="엔진 고르기">${engines().map((e,i)=>`<button class="chip cchip" data-e="${e.id}" style="--c:${e.color};height:${CLOUD_H[i%6]}px" title="${esc(e.desc)}" aria-label="${e.id} ${esc(e.name)}">${cloudSvg(i)}<i class="cdot"></i>${esc(e.name)}</button>`).join('')}</div>
+ <div id="engchips" class="etags" role="group" aria-label="엔진 고르기">${engines().map(e=>`<button class="chip" data-e="${e.id}" style="--c:${e.color}" title="${esc(e.desc)}" aria-label="${e.id} ${esc(e.name)}">${esc(e.name)}</button>`).join('')}</div>
  <div class="row actrow"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button><span class="grow"></span><label class="btn paper" style="margin:0">사진<input type="file" id="photo" accept="image/*" hidden></label><button class="btn" data-act="submit">기록하기</button></div>
  ${manual?`<div class="row" style="margin-top:8px"><input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto"></div>`:''}
  <div class="thumbs" id="pthumbs"></div></div>
