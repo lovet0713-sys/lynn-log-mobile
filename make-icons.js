@@ -1,9 +1,9 @@
-// 아이콘 PNG 생성: art/icon-source.webp(점토 달밤 그림, 913×628)에서 달·산·달빛 물길 부분을 오려 낸다.
+// 아이콘 PNG 생성: art/evening.webp(점토 달밤 그림, 1797×1200)에서 달·산·달빛 물길 부분을 오려 낸다.
 // 실행: node make-icons.js  (Playwright의 Chromium으로 그림을 오리고 크기를 맞춘다)
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
-const SRC = 'art/icon-source.webp', W = 913;
-const ICON = { x: 245, y: 150, s: 360 };      // 일반 아이콘: 달 중심으로 가깝게
-const MASK = { x: 160, y: 105, s: 480 };      // 마스크형: 가장자리가 잘려도 달이 남도록 넓게
+const SRC = 'art/evening.webp', W = 1797;
+const ICON = { x: 520, y: 296, s: 684 };      // 일반 아이콘: 달 중심으로 가깝게
+const MASK = { x: 343, y: 210, s: 912 };      // 마스크형: 가장자리가 잘려도 달이 남도록 넓게
 const data = 'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, SRC)).toString('base64');
 (async () => {
   const b = await chromium.launch(), p = await b.newPage();
