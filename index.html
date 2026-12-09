@@ -217,6 +217,14 @@ img.cbg{object-fit:fill;filter:drop-shadow(0 2px 3px rgba(var(--shadow),.25));tr
 img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 .mic{width:96px;height:96px;box-shadow:0 0 0 8px rgba(244,192,143,.13),0 0 36px rgba(244,192,143,.45),inset -7px -8px 15px rgba(190,120,70,.22)}
 .mic svg{width:37px;height:37px}
+/* 첫 화면에 기록하기 버튼까지 보이도록 입력 카드를 촘촘하게 */
+.michero{padding:0 0 6px;gap:6px}
+#michint{margin:0;font-size:13px}
+#txt{min-height:54px}
+.actrow{margin-top:6px}
+#engchips{flex-wrap:nowrap}
+#engchips .chip,#engchips .chip:nth-child(n){padding-bottom:5px;flex:1 1 0;width:auto;max-width:51px}
+.thumbs:empty{display:none}
 </style>
 </head>
 <body>
@@ -664,7 +672,7 @@ function quoteOf(d){const t=pdate(d);const n=Math.floor((t-new Date(t.getFullYea
 function cheer(n,prog,cond){if(cond===1)return'컨디션이 낮은 날이에요. 10분만 착수해도 오늘은 성공이에요.';if(!n)return'첫 기록 하나면 충분해요. 지금 한 일을 말해 주세요.';
  if(prog>=1)return'오늘 할 일을 모두 끝냈어요. 정말 잘했어요!';if(prog>=.5)return'절반을 넘었어요. 이 흐름 그대로 가요.';return n>=5?'꼼꼼하게 기록하고 있어요. 저녁에 같이 돌아봐요.':'좋아요, 기록이 쌓이고 있어요.'}
 /* 엔진 버튼: 한지 구름 그림 여섯 장(art/cloud-1~6.webp)을 차례로 쓴다. 높이는 구름 모양에 맞춘다 */
-const CLOUD_H=[24,32,24,27,25,30];
+const CLOUD_H=[33,28,34,31,33,33];
 function cloudSvg(i){return`<img class="cbg" src="art/cloud-${i%6+1}.webp" alt="" aria-hidden="true">`}
 /* 컨디션: 그믐달=낮음, 반달=보통, 보름달=좋음 */
 function moonSvg(n){const lit=['','M16 2A14 14 0 0 0 16 30A8.6 14 0 0 1 16 2Z','M16 2A14 14 0 0 1 16 30Z','M16 2A14 14 0 1 1 16 30A14 14 0 1 1 16 2Z'][n];
@@ -710,9 +718,9 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
  <div class="card"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><div><div><textarea id="txt" placeholder="" aria-label="기록 내용"></textarea></div></div>
  <div id="engchips" role="group" aria-label="엔진 고르기">${engines().map((e,i)=>`<button class="chip cchip" data-e="${e.id}" style="--c:${e.color};height:${CLOUD_H[i%6]}px" title="${esc(e.desc)}" aria-label="${e.id} ${esc(e.name)}">${cloudSvg(i)}<i class="cdot"></i>${esc(e.name)}</button>`).join('')}</div>
- <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button>${manual?`<input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto">`:''}</div>
- <div class="thumbs" id="pthumbs"></div>
- <div class="row" style="margin-top:10px"><label class="btn paper" style="margin:0">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
+ <div class="row actrow"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button><span class="grow"></span><label class="btn paper" style="margin:0">사진<input type="file" id="photo" accept="image/*" hidden></label><button class="btn" data-act="submit">기록하기</button></div>
+ ${manual?`<div class="row" style="margin-top:8px"><input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto"></div>`:''}
+ <div class="thumbs" id="pthumbs"></div></div>
  <div class="card"><h2>오늘 컨디션</h2><div class="moons" role="group" aria-label="오늘 컨디션">${[[1,'낮음','그믐달'],[2,'보통','반달'],[3,'좋음','보름달']].map(([n,l,m])=>`<button class="moonbtn ${dy.condition===n?'on':''}" data-cond="${n}" aria-pressed="${dy.condition===n}" aria-label="${l} (${m})">${moonSvg(n)}<span>${l}</span></button>`).join('')}</div></div>
  <div class="card"><div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">할 일</h2><span class="muted">${ts.filter(t=>t.done).length}/${ts.length} · ${Math.round(pr*100)}%</span></div>
  <div class="bar" role="progressbar" aria-valuenow="${Math.round(pr*100)}" aria-valuemin="0" aria-valuemax="100" aria-label="할 일 진행률"><i style="width:${pr*100}%"></i></div>
