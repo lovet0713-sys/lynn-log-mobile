@@ -230,8 +230,19 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 .hero.scene .pic .quote,.hero.scene[class] .pic .quote{position:absolute;left:14px;bottom:9px;margin:0;height:45%;writing-mode:vertical-rl;word-break:keep-all;font-family:'Gowun Batang',serif;font-size:12px;font-weight:700;line-height:1.55;letter-spacing:.1em;color:#FFF4E2;text-shadow:0 1px 2px rgba(20,16,50,.85),0 0 6px rgba(20,16,50,.55)}
 /* 밝은 장면(아침·오후)은 격언 뒤에 어두운 그림자를 옅게 깔아 흰 글씨가 보이게 */
 .hero.scene .pic .quote,.hero.scene[class] .pic .quote{height:auto;max-height:45%;z-index:1;transform:translateZ(0)}
-.hero.scene.ph-morning .pic::after,.hero.scene.ph-afternoon .pic::after{content:"";position:absolute;left:0;bottom:0;width:36%;height:68%;pointer-events:none;background:radial-gradient(ellipse farthest-side at 24% 62%,rgba(24,20,58,.66) 0,rgba(24,20,58,.48) 45%,rgba(24,20,58,0) 100%)}
+.hero.scene .pic::after{content:"";position:absolute;left:0;bottom:0;width:36%;height:68%;pointer-events:none;background:radial-gradient(ellipse farthest-side at 24% 62%,rgba(24,20,58,.66) 0,rgba(24,20,58,.48) 45%,rgba(24,20,58,0) 100%)}
 .hero.scene .pic{overflow:hidden}
+/* ===== v0.23: 탭 머리 그림, 빈 상태, 글씨 다듬기 ===== */
+.hero.scene .pic .quote,.hero.scene[class] .pic .quote{font-size:13px}
+#engchips .chip,#engchips .chip:nth-child(n){font-size:11px;font-weight:700}
+.hero.scene.slim .pic::after{content:"";position:absolute;inset:0;width:auto;height:auto;pointer-events:none;background:linear-gradient(90deg,rgba(24,20,58,.5),rgba(24,20,58,.14) 55%,rgba(24,20,58,.36))}
+.hero.scene.slim .htxt,.hero.scene.slim[class] .htxt{left:14px;right:14px;top:0;bottom:0;z-index:2;display:flex;align-items:center;gap:8px;color:#FFF4E2;text-shadow:0 1px 3px rgba(15,12,40,.75)}
+.hero.scene.slim .date{font-size:20px}
+.hsub{display:block;font-size:12px;opacity:.9}
+.hnav{flex:none;width:40px;height:40px;border-radius:50%;background:rgba(24,20,58,.42);color:#FFF4E2;font-size:13px;display:grid;place-items:center}
+.hnav:disabled{opacity:.3}
+.muted.empty{padding:12px 0 8px;text-align:center;font-family:'Gowun Batang',serif;font-size:14px}
+.muted.empty::before{content:"";display:block;width:24px;height:24px;margin:0 auto 9px;border-radius:50%;box-shadow:inset -7px -3px 0 0 var(--moon);opacity:.75}
 </style>
 </head>
 <body>
@@ -241,7 +252,7 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.22.0';
+const APP_VERSION='0.23.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -632,10 +643,10 @@ function bundleHtml(b,open){const c=new Date(b.created);
 function wordCloud(){const ws=Object.entries(think().words).sort((a,b)=>b[1].v-a[1].v).slice(0,40);if(!ws.length)return'';const out=[];ws.forEach((w,i)=>i%2?out.push(w):out.unshift(w)); // 큰 낱말이 가운데 오게
  return`<div class="card"><h2>요즘 머릿속</h2><div class="tcloud" role="img" aria-label="자주 나온 낱말: ${esc(ws.slice(0,6).map(w=>w[0]).join(', '))}">${out.map(([w,o])=>{const left=Math.max(0,1-daysAgo(o.last)/wordLife(o));return`<span style="font-size:${Math.round(13+3.4*Math.min(o.v,9))}px;opacity:${(.35+.65*left).toFixed(2)};${o.v>=6?'color:var(--accent)':''}">${esc(w)}</span>`}).join('')}</div></div>`}
 function vThink(){const t=think();thinkPrune();const bs=t.bundles,openId=thinkOpen===undefined?(bs[0]&&bs[0].id):thinkOpen;
- return`<div class="card"><h2>생각 쏟아내기</h2><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 생각 말하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><textarea id="txt" aria-label="머릿속 생각"></textarea>
+ return`${pageHead('<div class="date">생각꾸러미</div>')}<div class="card"><h2>생각 쏟아내기</h2><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 생각 말하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><textarea id="txt" aria-label="머릿속 생각"></textarea>
  ${t.inbox.length?`<div class="tinbox"><p class="muted">오늘 탭에서 담아 둔 생각 ${t.inbox.length}개</p>${t.inbox.map(x=>`<div class="titem"><span class="grow">${esc(x.text)}</span><button class="btn plain" data-tidel="${x.id}" aria-label="이 생각 빼기">✕</button></div>`).join('')}</div>`:''}
  <div class="row" style="margin-top:10px"><span class="grow"></span><button class="btn" data-act="thinksort">생각 정리하기</button></div></div>
- ${bs.map(b=>bundleHtml(b,b.id===openId)).join('')}${wordCloud()}`}
+ ${bs.map(b=>bundleHtml(b,b.id===openId)).join('')}${wordCloud()}${bs.length||Object.keys(t.words).length?'':'<div class="card"><p class="muted empty">아직 꺼내 놓은 생각이 없어요.</p></div>'}`}
 
 /* ---------- 음성 ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false,micReady=false,micReadyT,micStop=false,micBase='',micFinal='',micLive='',silT;
@@ -688,6 +699,9 @@ function moonSvg(n){const lit=['','M16 2A14 14 0 0 0 16 30A8.6 14 0 0 1 16 2Z','
 /* 첫 화면 그림: 시간대마다 점토 풍경 그림 한 장 (art/). 글씨 자리를 비우려고 좌우를 뒤집어 소나무를 오른쪽에 둔다 */
 const SCENE_ART={dawn:'dawn',morning:'morning',afternoon:'afternoon',evening:'evening',night:'night'};
 function scenePhase(now=new Date()){const h=now.getHours()+now.getMinutes()/60;return h<5?'night':h<7?'dawn':h<13?'morning':h<17?'afternoon':h<22?'evening':'night'}
+/* 생각·회고·통계 탭 머리: 오늘 탭의 장면을 얇게 잘라 쓴다 */
+function sceneStrip(now=new Date()){return`<svg viewBox="0 0 360 84" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><image href="art/${SCENE_ART[scenePhase(now)]}.webp" width="360" height="248" transform="translate(360 -78) scale(-1 1)" preserveAspectRatio="xMidYMid slice"/></svg>`}
+function pageHead(inner){return`<div class="card hero scene slim ph-${scenePhase()}"><div class="pic">${sceneStrip()}<div class="htxt">${inner}</div></div></div>`}
 function sceneSvg(now=new Date()){return`<svg viewBox="0 0 360 164" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><image href="art/${SCENE_ART[scenePhase(now)]}.webp" width="360" height="248" transform="translate(360 -52) scale(-1 1)" preserveAspectRatio="xMidYMid slice"/></svg>`}
 const MIC_SVG='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.500a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>';
 function mascot(mood){const eyes={sleep:'<path d="M33 52q5 4 10 0M57 52q5 4 10 0" fill="none" stroke="#2B2A28" stroke-width="3" stroke-linecap="round"/>',
@@ -734,7 +748,7 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  <div style="margin-top:8px">${ts.map(todoHtml).join('')}${S.todos.filter(t=>t.date!==d&&(!t.done||(t.doneAt&&ldate(t.doneAt)===d))).sort((a,b)=>a.date.localeCompare(b.date)).map(todoHtml).join('')}</div>
  <form class="row" id="todoform" style="margin-top:8px"><input type="text" id="todotxt" placeholder="할 일 추가" aria-label="할 일 추가" class="grow"><button class="btn paper">추가</button></form></div>
  ${habitsHtml(d)}
- <div class="card"><h2>오늘의 기록</h2>${es.length?timelineHtml(es):'<p class="muted">아직 기록이 없어요.</p>'}</div>`}
+ <div class="card"><h2>오늘의 기록</h2>${es.length?timelineHtml(es):'<p class="muted empty">아직 기록이 없어요.</p>'}</div>`}
 function timelineHtml(es){const rows=[],gap=(a,b,l)=>`<button class="gap" data-gap="${a}|${b}">＋ ${l}</button>`;let prevEnd=null;
  for(const e of es){if(e.start&&prevEnd&&new Date(e.start)-prevEnd>=20*60000)rows.push(gap(hm(prevEnd),hm(e.start),`${hm(prevEnd)}–${hm(e.start)} 비어 있음 · 눌러서 채우기`));
   rows.push(entryHtml(e));const en=new Date(e.end);if(!prevEnd||en>prevEnd)prevEnd=en}
@@ -750,7 +764,7 @@ function feedback(d){const es=entriesOf(d),by=sumByEngine(es),tot=Object.values(
  const un=es.filter(e=>e.minutes==null).length;if(un)out.push(`시간이 비어 있는 기록이 ${un}건 있어요. 눌러서 채울 수 있어요.`);
  if(dy.condition===1&&tot>=240)out.push('컨디션이 낮은 날인데도 많이 움직였어요. 내일은 강도를 낮춰도 괜찮아요.');
  return out}
-function engineBars(by){const max=Math.max(1,...Object.values(by));return engines().filter(e=>by[e.id]).map(e=>`<div class="erow"><span>${e.id} ${esc(e.name)}</span><div class="bar"><i style="--c:${e.color};width:${by[e.id]/max*100}%"></i></div><span>${fmtMin(by[e.id])}</span></div>`).join('')||'<p class="muted">측정된 시간이 없어요.</p>'}
+function engineBars(by){const max=Math.max(1,...Object.values(by));return engines().filter(e=>by[e.id]).map(e=>`<div class="erow"><span>${e.id} ${esc(e.name)}</span><div class="bar"><i style="--c:${e.color};width:${by[e.id]/max*100}%"></i></div><span>${fmtMin(by[e.id])}</span></div>`).join('')||'<p class="muted empty">측정된 시간이 없어요.</p>'}
 /* 엔진을 누르면 그 엔진에서 시간을 많이 쓴 낱말을 크게 보여 준다 */
 let openEng=null;
 const KW_STOP=new Set(['그리고','그냥','조금','잠깐','계속','내내','주로','대부분','오늘','어제','방금','아까','관련','정도','이것','그것','했어','하기','한것','등']);
@@ -768,7 +782,7 @@ function cloudHtml(es,color){const k=kwOf(es).slice(0,12);if(!k.length)return'';
  <div class="csign"><span>${esc(g.name)}${mins?' · '+fmtMin(mins):''}</span><i class="seal" aria-hidden="true">${esc(g.id)}</i></div></div></div>`}
 function fitCalli(){document.querySelectorAll('.calli .cblock').forEach(b=>{const W=b.clientWidth;if(!W)return;b.querySelectorAll('.cl').forEach(l=>{const sp=l.firstElementChild;l.style.fontSize='40px';const w=sp.getBoundingClientRect().width;if(w)l.style.fontSize=Math.max(16,Math.min(70,40*W*(+l.dataset.w)/w)).toFixed(1)+'px'})})}
 function engineDrop(es){const by=sumByEngine(es),tot=Object.values(by).reduce((a,b)=>a+b,0),max=Math.max(1,...Object.values(by)),list=engines().filter(e=>es.some(x=>x.engine===e.id));
- if(!list.length)return'<p class="muted">기록이 없어요.</p>';if(openEng&&!list.some(e=>e.id===openEng))openEng=null;
+ if(!list.length)return'<p class="muted empty">기록이 없어요.</p>';if(openEng&&!list.some(e=>e.id===openEng))openEng=null;
  return list.map(e=>{const mine=es.filter(x=>x.engine===e.id),v=by[e.id]||0,op=openEng===e.id;
   return`<button class="erow edrop" data-engopen="${e.id}" aria-expanded="${op}"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div class="bar"><i style="--c:${e.color};width:${v/max*100}%"></i></div><span>${v?fmtMin(v):'시간 미정'} <span aria-hidden="true">${op?'▴':'▾'}</span></span></button>
   ${op?`<div class="epanel" style="--c:${e.color}">${cloudHtml(mine,e.color)}<p class="muted" style="text-align:center;font-size:12px;margin:6px 0 2px">기록 ${mine.length}건${tot&&v?' · 하루 기록의 '+Math.round(v/tot*100)+'%':''}</p>${mine.map(entryHtml).join('')}</div>`:''}`}).join('')}
@@ -781,7 +795,7 @@ function diaryHtml(d,dy){fontLoad();const t=pdate(d),r=dy.review,sec=(k,v)=>v?`<
  <p class="dsign">${hm(dy.reviewedAt)}에 적음</p></div>
  <div class="row between" style="margin:-2px 0 12px"><button class="btn paper" data-act="editreview">고쳐 쓰기</button><button class="btn paper" data-act="exportday">옵시디언용 내보내기</button></div>`}
 function vReview(){const d=viewDate,t=pdate(d),es=entriesOf(d),ts=todosOf(d),dy=day(d),left=ts.filter(x=>!x.done),diary=!reviewEdit&&dy.reviewedAt&&(dy.review.focus||dy.review.insight||dy.review.next);
- return`<div class="card row"><button class="btn plain" data-shift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일</b>${d===today()?' <span class="muted">오늘</span>':''}</div><button class="btn plain" data-shift="1" aria-label="다음 날" ${d>=today()?'disabled':''}>▶</button></div>
+ return`${pageHead(`<button class="hnav" data-shift="-1" aria-label="이전 날">◀</button><div class="grow"><div class="date">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일</div>${d===today()?'<span class="hsub">오늘</span>':''}</div><button class="hnav" data-shift="1" aria-label="다음 날" ${d>=today()?'disabled':''}>▶</button>`)}
  <div class="card"><h2>오늘의 피드백</h2>${feedback(d).map(x=>`<p style="margin-bottom:6px">${esc(x)}</p>`).join('')}</div>
  ${es.some(e=>e.needs_check)?`<div class="card banner"><h2>확인 필요 ${es.filter(e=>e.needs_check).length}건</h2>${es.filter(e=>e.needs_check).map(entryHtml).join('')}</div>`:''}
  <div class="card"><h2>엔진별 시간</h2>${engineDrop(es)}</div>
@@ -887,7 +901,7 @@ function vStats(){const r=rangeStats(),rate=r.ts.length?Math.round(r.ts.filter(t
  eng:`<h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn paper" data-act="exportrange" style="margin-top:10px">요약 내보내기</button>`,
  search:`<h2>기록 검색</h2><input type="search" id="q" placeholder="찾을 말" aria-label="기록 검색" value="${esc(query)}">
  <div id="hits">${hitsHtml(hits)}</div>`};
- return statsOrder().map(k=>`<div class="card mv" data-card="${k}"><button class="grip" data-grip aria-label="${CARD_NAMES[k]} 상자 순서 바꾸기"><i></i></button>${C[k]}</div>`).join('')}
+ return pageHead('<div class="date">통계</div>')+statsOrder().map(k=>`<div class="card mv" data-card="${k}"><button class="grip" data-grip aria-label="${CARD_NAMES[k]} 상자 순서 바꾸기"><i></i></button>${C[k]}</div>`).join('')}
 /* ---------- 통계 상자 순서 바꾸기: 손잡이를 잡고 끈다 ---------- */
 const CARD_DEF=['range','eng','cmp','search'],CARD_NAMES={range:'기간 요약',eng:'엔진별 시간',cmp:'계획과 실제',search:'기록 검색'};
 function statsOrder(){const o=(S.settings.statsOrder||[]).filter(k=>CARD_DEF.includes(k));CARD_DEF.forEach(k=>{if(!o.includes(k))o.push(k)});return o}
