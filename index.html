@@ -122,9 +122,9 @@ textarea,input[type=text],input[type=time],input[type=search],select{background:
 /* 머리 그림 */
 .hero.scene{display:block;position:relative;padding:0;overflow:hidden;border:0;background:#BBA6D3}
 .hero.scene svg{display:block;width:100%;height:auto;flex:none}
-.hero.scene .htxt{position:absolute;left:16px;top:12px;right:42%;color:#2A2545}
+.hero.scene .htxt{position:absolute;left:16px;top:10px;right:42%;color:#2A2545}
 .hero.scene .date{font-size:21px;font-weight:700}
-.hero.scene .quote{font-size:13px;margin-top:3px;color:#3C3664}
+.hero.scene .quote{font-size:13px;margin-top:1px;color:#3C3664}
 .hero.scene .cheer{margin:0;padding:9px 16px 10px;background:var(--card);font-size:13px;font-weight:600;color:var(--accent)}
 /* ===== 엔진 버튼: 구름에 비친 달빛 ===== */
 :root{--cloud:#FBF7FE;--cloud-ink:#2A2545}
@@ -140,11 +140,8 @@ textarea,input[type=text],input[type=time],input[type=search],select{background:
 @keyframes drift{from{transform:translateX(-3px)}to{transform:translateX(3px)}}
 @media (prefers-reduced-motion:reduce){#engchips .chip{animation:none}}
 .cbg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible;filter:drop-shadow(0 3px 5px rgba(var(--shadow),.28));transition:filter .25s}
-.cbg .cb{fill:var(--cloud);transition:fill .25s}
 .cdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:5px;vertical-align:1px}
 #engchips .chip.on{color:#2A2545}
-#engchips .chip.on .cb{fill:url(#clit)}
-#engchips .chip.on .cr{opacity:0}
 #engchips .chip.on .cbg{filter:drop-shadow(0 0 9px rgba(253,224,184,.85)) drop-shadow(0 0 22px rgba(244,192,143,.55))}
 /* ===== v0.15: 작은 구름, 달 컨디션, 한지 공책 ===== */
 #engchips{gap:0 3px;padding:4px 0 2px}
@@ -211,6 +208,15 @@ nav button{min-width:0}
 .mm text{fill:var(--ink)}.mm .mg{font:700 12px 'Gowun Batang',serif}.mm .ml{font-size:11.5px}
 .mmleg{margin-top:6px;font-size:12px;text-align:right}.mmleg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 8px}
 .tcloud{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 12px;padding:6px 0 2px;font-family:'Gowun Batang',serif;font-weight:700;line-height:1.25}
+/* ===== v0.22: 한지 구름 태그(작게), 작은 달 버튼 ===== */
+#engchips{gap:6px 8px;align-items:center;padding:6px 0 2px}
+#engchips .chip,#engchips .chip:nth-child(n){min-width:0;width:64px;margin-top:0;padding:0;display:grid;place-items:center;grid-auto-flow:column;justify-content:center;font-size:11px;color:#2A2545;text-shadow:0 0 3px rgba(255,255,255,.85),0 0 6px rgba(255,255,255,.6)}
+#engchips .cdot{width:4px;height:4px;margin-right:3px}
+img.cbg{object-fit:fill;filter:drop-shadow(0 2px 3px rgba(var(--shadow),.25));transition:filter .25s,opacity .25s;opacity:.92}
+#engchips .chip.on img.cbg{opacity:1;transform:scale(1.14);filter:brightness(1.12) saturate(1.15) drop-shadow(0 0 3px #FFE9C9) drop-shadow(0 0 8px rgba(246,178,120,.95)) drop-shadow(0 0 18px rgba(244,170,110,.7))}
+img.cbg{transition:filter .25s,opacity .25s,transform .25s}
+.mic{width:96px;height:96px;box-shadow:0 0 0 8px rgba(244,192,143,.13),0 0 36px rgba(244,192,143,.45),inset -7px -8px 15px rgba(190,120,70,.22)}
+.mic svg{width:37px;height:37px}
 </style>
 </head>
 <body>
@@ -657,9 +663,9 @@ const QUOTES=['천 리 길도 한 걸음부터.','시작이 반이다.','티끌 
 function quoteOf(d){const t=pdate(d);const n=Math.floor((t-new Date(t.getFullYear(),0,0))/864e5);return QUOTES[n%QUOTES.length]}
 function cheer(n,prog,cond){if(cond===1)return'컨디션이 낮은 날이에요. 10분만 착수해도 오늘은 성공이에요.';if(!n)return'첫 기록 하나면 충분해요. 지금 한 일을 말해 주세요.';
  if(prog>=1)return'오늘 할 일을 모두 끝냈어요. 정말 잘했어요!';if(prog>=.5)return'절반을 넘었어요. 이 흐름 그대로 가요.';return n>=5?'꼼꼼하게 기록하고 있어요. 저녁에 같이 돌아봐요.':'좋아요, 기록이 쌓이고 있어요.'}
-/* 엔진 버튼: 달빛을 받은 구름. 모양 셋을 번갈아 쓴다 */
-const CLOUDS=['M17 54C3 54 1 37 13 33C10 19 29 12 38 21C45 5 72 4 78 19C92 10 109 21 102 34C118 34 120 54 103 54Z','M15 54C2 54 2 38 14 35C13 23 28 18 35 25C42 9 62 7 70 19C80 8 104 12 104 30C119 31 120 54 105 54Z','M19 54C4 54 3 39 15 36C11 22 27 13 39 23C49 10 66 11 72 22C84 13 103 19 100 35C116 34 119 54 102 54Z'];
-function cloudSvg(i){const p=CLOUDS[i%3];return`<svg class="cbg" viewBox="0 0 120 58" preserveAspectRatio="none" aria-hidden="true"${i%2?' style="transform:scaleX(-1)"':''}><path class="cb" d="${p}"/><path class="cr" d="${p}" fill="url(#crim)"/></svg>`}
+/* 엔진 버튼: 한지 구름 그림 여섯 장(art/cloud-1~6.webp)을 차례로 쓴다. 높이는 구름 모양에 맞춘다 */
+const CLOUD_H=[30,40,30,34,31,37];
+function cloudSvg(i){return`<img class="cbg" src="art/cloud-${i%6+1}.webp" alt="" aria-hidden="true">`}
 /* 컨디션: 그믐달=낮음, 반달=보통, 보름달=좋음 */
 function moonSvg(n){const lit=['','M16 2A14 14 0 0 0 16 30A8.6 14 0 0 1 16 2Z','M16 2A14 14 0 0 1 16 30Z','M16 2A14 14 0 1 1 16 30A14 14 0 1 1 16 2Z'][n];
  return`<svg viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="mg${n}" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#FFF0D8"/><stop offset=".7" stop-color="#F5C596"/><stop offset="1" stop-color="#E9AC7E"/></radialGradient></defs><circle cx="16" cy="16" r="14" class="mdark"/><path d="${lit}" fill="url(#mg${n})"/></svg>`}
@@ -667,7 +673,7 @@ function moonSvg(n){const lit=['','M16 2A14 14 0 0 0 16 30A8.6 14 0 0 1 16 2Z','
 /* 첫 화면 그림: 시간대마다 점토 풍경 그림 한 장 (art/). 글씨 자리를 비우려고 좌우를 뒤집어 소나무를 오른쪽에 둔다 */
 const SCENE_ART={dawn:'dawn',morning:'morning',afternoon:'afternoon',evening:'evening',night:'night'};
 function scenePhase(now=new Date()){const h=now.getHours()+now.getMinutes()/60;return h<5?'night':h<7?'dawn':h<13?'morning':h<17?'afternoon':h<22?'evening':'night'}
-function sceneSvg(now=new Date()){return`<svg viewBox="0 0 360 176" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><image href="art/${SCENE_ART[scenePhase(now)]}.webp" width="360" height="248" transform="translate(360 -40) scale(-1 1)" preserveAspectRatio="xMidYMid slice"/></svg>`}
+function sceneSvg(now=new Date()){return`<svg viewBox="0 0 360 188" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><image href="art/${SCENE_ART[scenePhase(now)]}.webp" width="360" height="248" transform="translate(360 -28) scale(-1 1)" preserveAspectRatio="xMidYMid slice"/></svg>`}
 const MIC_SVG='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.500a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>';
 function mascot(mood){const eyes={sleep:'<path d="M33 52q5 4 10 0M57 52q5 4 10 0" fill="none" stroke="#2B2A28" stroke-width="3" stroke-linecap="round"/>',
  smile:'<circle cx="38" cy="52" r="4" fill="#2B2A28"/><circle cx="62" cy="52" r="4" fill="#2B2A28"/>',
@@ -703,7 +709,7 @@ function vToday(){const d=today(),now=new Date(),dt=pdate(d),es=entriesOf(d),ts=
  ${late?`<div class="card banner row"><span class="grow"><b>하루를 돌아볼 시간이에요.</b><br><span class="muted">오늘 기록 ${es.length}건이 기다리고 있어요.</span></span><button class="btn" data-tab="review">회고하기</button></div>`:''}
  ${S.ongoing?`<div class="card banner row"><span class="grow"><b>${esc(S.ongoing.text)}</b><br><span class="muted">${hm(S.ongoing.start)}부터 · <span id="tick"></span></span></span><button class="btn" data-act="finish">끝</button></div>`:''}
  <div class="card"><div class="michero"><button class="mic" id="mic" data-act="mic" aria-label="음성으로 기록하기">${MIC_SVG}</button><p class="muted" id="michint" aria-live="polite"></p></div><div><div><textarea id="txt" placeholder="" aria-label="기록 내용"></textarea></div></div>
- <div id="engchips" role="group" aria-label="엔진 고르기"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="crim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE8C8" stop-opacity=".75"/><stop offset=".42" stop-color="#FDE8C8" stop-opacity="0"/></linearGradient><linearGradient id="clit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3DE"/><stop offset="1" stop-color="#F3C395"/></linearGradient></defs></svg>${engines().map((e,i)=>`<button class="chip cchip" data-e="${e.id}" style="--c:${e.color}" title="${esc(e.desc)}">${cloudSvg(i)}<i class="cdot"></i>${e.id} ${esc(e.name)}</button>`).join('')}</div>
+ <div id="engchips" role="group" aria-label="엔진 고르기">${engines().map((e,i)=>`<button class="chip cchip" data-e="${e.id}" style="--c:${e.color};height:${CLOUD_H[i%6]}px" title="${esc(e.desc)}">${cloudSvg(i)}<i class="cdot"></i>${e.id} ${esc(e.name)}</button>`).join('')}</div>
  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="chip ${manual?'on':''}" data-act="manual" aria-pressed="${!!manual}">${manual?'시간 직접 지정':'시간: 자동'}</button>${manual?`<input type="time" id="ms" value="${manual.s}" aria-label="시작 시각" style="width:auto"><span>–</span><input type="time" id="me" value="${manual.e}" aria-label="끝 시각" style="width:auto">`:''}</div>
  <div class="thumbs" id="pthumbs"></div>
  <div class="row" style="margin-top:10px"><label class="btn paper" style="margin:0">사진<input type="file" id="photo" accept="image/*" hidden></label><span class="grow"></span><button class="btn" data-act="submit">기록하기</button></div></div>
