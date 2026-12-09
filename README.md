@@ -11,7 +11,7 @@
 
 2026-12-07부터 Lynn Log MVP는 이 모바일 앱으로 개발한다. 이전 Streamlit 시제품은 동결했다.
 
-빌드 과정 없음. `index.html`, `manifest.json`, `sw.js`, 아이콘이 전부다. 아이콘은 `art/moonlit-clay.webp`(점토 달밤 그림)에서 오려 만들며, `node make-icons.js`로 다시 만든다(Playwright 필요).
+빌드 과정 없음. `index.html`, `manifest.json`, `sw.js`, 아이콘이 전부다. 아이콘은 `art/icon-source.webp`(점토 달밤 그림)에서 오려 만들며, `node make-icons.js`로 다시 만든다(Playwright 필요).
 
 ## 버전 관리
 

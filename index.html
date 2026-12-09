@@ -665,7 +665,7 @@ function moonSvg(n){const lit=['','M16 2A14 14 0 0 0 16 30A8.6 14 0 0 1 16 2Z','
  return`<svg viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="mg${n}" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#FFF0D8"/><stop offset=".7" stop-color="#F5C596"/><stop offset="1" stop-color="#E9AC7E"/></radialGradient></defs><circle cx="16" cy="16" r="14" class="mdark"/><path d="${lit}" fill="url(#mg${n})"/></svg>`}
 /* 첫 화면 그림: 시간대에 따라 하늘·해·달이 바뀐다 (폰 시계만 쓴다) */
 /* 첫 화면 그림: 시간대마다 점토 풍경 그림 한 장 (art/). 글씨 자리를 비우려고 좌우를 뒤집어 소나무를 오른쪽에 둔다 */
-const SCENE_ART={dawn:'dawn',morning:'morning',afternoon:'afternoon',evening:'moonlit-clay',night:'night'};
+const SCENE_ART={dawn:'dawn',morning:'morning',afternoon:'afternoon',evening:'evening',night:'night'};
 function scenePhase(now=new Date()){const h=now.getHours()+now.getMinutes()/60;return h<5?'night':h<7?'dawn':h<13?'morning':h<17?'afternoon':h<22?'evening':'night'}
 function sceneSvg(now=new Date()){return`<svg viewBox="0 0 360 176" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><image href="art/${SCENE_ART[scenePhase(now)]}.webp" width="360" height="248" transform="translate(360 -40) scale(-1 1)" preserveAspectRatio="xMidYMid slice"/></svg>`}
 const MIC_SVG='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.500a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></svg>';
