@@ -277,6 +277,15 @@ img.cbg{transition:filter .25s,opacity .25s,transform .25s}
 img.nico{width:34px;height:34px;object-fit:contain;display:block}
 nav button:not(.on) img.nico{opacity:.7;filter:saturate(.7)}
 .btn{white-space:nowrap}
+/* ===== v0.27: 하늘 위 격언 선명하게, 겹치는 블록은 반투명 겹침 ===== */
+.hero.scene:not(.slim) .pic::before{content:"";position:absolute;left:0;right:0;top:0;height:60%;pointer-events:none;background:linear-gradient(rgba(22,18,56,.62),rgba(22,18,56,.34) 45%,rgba(22,18,56,0))}
+.hero.scene:not(.slim) .htxt,.hero.scene:not(.slim)[class] .htxt{color:#FFF6E6;text-shadow:0 1px 3px rgba(12,10,36,.85),0 0 10px rgba(12,10,36,.5)}
+.hero.scene:not(.slim) .pic .quote,.hero.scene:not(.slim)[class] .pic .quote{top:42px;right:30%;font-size:14.5px;font-weight:700;line-height:1.4;color:#FFF6E6;text-shadow:0 1px 3px rgba(12,10,36,.9),0 0 10px rgba(12,10,36,.6)}
+.blk{opacity:.9}
+.blk.plan{opacity:.92}
+.blk.lay{opacity:.8;box-shadow:-2px 0 0 0 var(--soft),0 1px 3px rgba(var(--shadow),.35)}
+.blk.drag{opacity:1}
+@media (prefers-color-scheme:dark){.blk.lay{box-shadow:-2px 0 0 0 rgba(10,8,30,.7),0 1px 3px rgba(0,0,0,.45)}}
 </style>
 </head>
 <body>
@@ -286,7 +295,7 @@ nav button:not(.on) img.nico{opacity:.7;filter:saturate(.7)}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.26.0';
+const APP_VERSION='0.27.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -860,8 +869,8 @@ function mkScale(all){const h=[];for(let k=0;k<24;k++){const o=all.filter(x=>x.a
 function layBlocks(list){const out=[];let cl=[],end=-1;list=list.map(x=>Object.assign(x,{a:Math.max(0,x.a),b:Math.min(1440,x.b)})).filter(x=>x.b>x.a).map(x=>Object.assign(x,{v:Math.max(x.b,x.a+MINB)})).sort((x,y)=>x.a-y.a||y.v-x.v);
  const flush=()=>{const cols=[];for(const it of cl){let c=cols.findIndex(e=>e<=it.a);if(c<0){c=cols.length;cols.push(0)}cols[c]=it.v;it.col=c}cl.forEach(it=>it.n=cols.length);out.push(...cl);cl=[]};
  for(const it of list){if(cl.length&&it.a>=end){flush();end=-1}cl.push(it);end=Math.max(end,it.v)}if(cl.length)flush();return out}
-function blk(x,cls,sc){const g=eng(x.engine),top=sc.pos(x.a),h=Math.max(4,sc.pos(x.v)-top-1),w=100/x.n;
- return`<button class="blk ${cls||''}" ${x.attr} data-a="${x.a}" data-b="${x.b}" style="--c:${g.color};top:${top}px;height:${h}px;left:calc(${x.col*w}% + 1px);width:calc(${w}% - 2px)" aria-label="${esc(g.name)} ${esc(x.text)} ${fmtMin(x.b-x.a)}">${h>=11?`<b>${g.id}</b> ${esc(x.text)}`:''}</button>`}
+function blk(x,cls,sc){const g=eng(x.engine),top=sc.pos(x.a),h=Math.max(4,sc.pos(x.v)-top-1),st=x.n>1?Math.min(24,56/(x.n-1)):0,lf=x.col*st;
+ return`<button class="blk ${cls||''}${x.n>1?' lay':''}" ${x.attr} data-a="${x.a}" data-b="${x.b}" style="--c:${g.color};top:${top}px;height:${h}px;left:calc(${lf}% + 1px);width:calc(${100-lf}% - 2px);z-index:${x.col+1}" aria-label="${esc(g.name)} ${esc(x.text)} ${fmtMin(x.b-x.a)}">${h>=11?`<b>${g.id}</b> ${esc(x.text)}`:''}</button>`}
 const planMin=(p,d)=>[offMin(atOn(d,p.start),d),offMin(atOn(d,p.end),d)];
 function cmpHtml(){const d=cmpDate||today(),t=pdate(d),es=entriesOf(d),ps=S.plans.filter(p=>p.date===d),aby=sumByEngine(es.filter(e=>e.start)),pby={};
  ps.forEach(p=>{const[a,b]=planMin(p,d);pby[p.engine]=(pby[p.engine]||0)+Math.max(0,b-a)});
