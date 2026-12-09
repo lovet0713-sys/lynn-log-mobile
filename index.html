@@ -286,6 +286,8 @@ nav button:not(.on) img.nico{opacity:.7;filter:saturate(.7)}
 .blk.lay{opacity:.8;box-shadow:-2px 0 0 0 var(--soft),0 1px 3px rgba(var(--shadow),.35)}
 .blk.drag{opacity:1}
 @media (prefers-color-scheme:dark){.blk.lay{box-shadow:-2px 0 0 0 rgba(10,8,30,.7),0 1px 3px rgba(0,0,0,.45)}}
+/* v0.28: 메뉴는 늘 맨 위 층 */
+nav{z-index:40}#toast{z-index:45}
 </style>
 </head>
 <body>
@@ -295,7 +297,7 @@ nav button:not(.on) img.nico{opacity:.7;filter:saturate(.7)}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.27.0';
+const APP_VERSION='0.28.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -856,7 +858,7 @@ function rangeDates(){const t=pdate(today());let a,b;if(range==='week'){const of
 function rangeStats(){const[a,b]=rangeDates(),es=S.entries.filter(e=>e.date>=a&&e.date<=b),ts=S.todos.filter(t=>t.date>=a&&t.date<=b),by=sumByEngine(es);
  return{a,b,es,ts,by,tot:Object.values(by).reduce((x,y)=>x+y,0),days:new Set(es.map(e=>e.date)).size}}
 /* ---------- 계획과 실제 비교 (하루는 새벽 4시부터) ---------- */
-let cmpDate=null,cmpScale=null;const HH=40,HS=12,MINB=20; // 한 시간 40px, 수면만 있는 시간은 12px로 줄인다. 짧은 블록도 최소 20분 높이
+let cmpDate=null,cmpScale=null;const HH=60,HS=16,MINB=15; // 한 시간 60px, 수면만 있는 시간은 16px로 줄인다. 짧은 블록도 최소 20분 높이
 const offMin=(dt,d)=>Math.round((new Date(dt)-atOn(d,pad(DAY_START)+':00'))/60000);
 const isSleep=t=>/수면|취침|밤잠|잠자/.test(t);
 const mm2hm=m=>{const t=(DAY_START*60+Math.round(m))%1440;return pad(Math.floor(t/60))+':'+pad(t%60)};
