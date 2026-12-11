@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#B9A5D1" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#181630" media="(prefers-color-scheme:dark)">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -297,7 +297,7 @@ nav{z-index:40}#toast{z-index:45}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.28.0';
+const APP_VERSION='0.29.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
