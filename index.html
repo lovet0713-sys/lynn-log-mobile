@@ -342,7 +342,7 @@ input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padd
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.31.1';
+const APP_VERSION='0.32.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -480,6 +480,7 @@ function fixTimes(dr){const m=dr.man,b=dr.back,recs=dr.items.filter(i=>i.type===
   if(s&&e>s){r.start=s;r.end=e;delete r.notime;delete r.mins}
   else{r.mins=r.start&&dur?Math.round((r.end-r.start)/6e4):0;r.start=null;r.end=atOn(b,'12:00');r.notime=true;r.est=false;r.gest=false}}} // 모르는 시각은 지어내지 않는다
 async function submit(){if(aiBusy)return;const text=$('#txt').value.trim();if(!text&&!pendingPhotos.length)return toast('내용을 말하거나 적어 주세요.');
+ if(!recDate&&!manual&&!S.ongoing&&text){const w=wakeCheck(text,new Date());if(w){wake=w;return openWake()}}
  const back=recDate,now=back?atOn(back,'23:59'):new Date(),man=manualRange(now);if(man===false)return;const spoken=timeOf(normNum(text),now);
  if(!back&&!man&&!spoken&&!S.ongoing&&text.length<=40&&/시작(할게요?|합니다|한다|해요?|함)?[.!]?\s*$/.test(text)){
   S.ongoing={start:now.toISOString(),engine:picked||classify(text)||'LE',text:text.replace(/\s*(을|를)?\s*시작\S*\s*$/,'').trim()||text};
@@ -500,6 +501,30 @@ async function submit(){if(aiBusy)return;const text=$('#txt').value.trim();if(!t
  const recs=draft.items.filter(i=>i.type==='rec');
  if(draft.items.length===1&&(recs.length===1&&!recs[0].check||draft.items[0].type==='hcheck')&&!(draft.questions||[]).length&&!(back&&!man&&draft.said&&recs.length))return commit(); // 어제 일을 말한 시각으로 옮길 때는 오전·오후를 눈으로 확인하고 저장한다
  showDraft()}
+/* ---------- 일어났다고 말하면: 마지막 기록이 맞는지 묻고, 그때부터 일어난 때까지를 수면으로 남긴다 ---------- */
+const WAKE=/(일어났|일어남|기상\s*(했|함|이야|완료)|기상\s*[.!]?\s*$|잠에서\s*깼|잠\s*깼|눈\s*떴)/,RE_WAKEAT=new RegExp(TC+'\\s*(?:쯤|경)?\\s*(?:에|엔)?\\s*(?:쯤)?\\s*(?:일어|기상|깼|눈|잠)');
+let wake=null;
+function wakeCheck(text,now){if(!WAKE.test(text)||/못\s*일어/.test(text))return null;
+ const m=normNum(text).match(RE_WAKEAT),end=m?atClock(m[1],+m[2],m[3]?+m[3]:m[4]?30:0,now):now;
+ let last=S.entries.filter(e=>!e.notime&&new Date(e.end)<=end).sort((a,b)=>a.end.localeCompare(b.end)).pop()||null;
+ if(last){const gap=(end-new Date(last.end))/36e5;if(gap<2)return null;if(gap>20)last=null} // 두 시간 안에 기록이 있으면 자다 깬 것이 아니다. 너무 오래된 기록은 지난밤 것이 아니다
+ return{text,end,last}}
+const sleepName=(s,e)=>(e-s)/36e5<3&&e.getHours()>=12&&e.getHours()<21?'낮잠':'수면';
+function openWake(){const w=wake,l=w.last,d=$('#dlg'),ls=l&&new Date(l.end),yd=l&&l.date<today();
+ d.innerHTML=`<h2>잘 잤어요?</h2>${l?`<p>${yd?'어제 ':''}마지막 기록은 <b>${hm(l.end)}</b>에 끝난 "<b>${esc(l.text)}</b>"예요. 맞나요?</p><p class="muted" id="wkq" style="margin-top:6px">맞으면 ${hm(ls)}부터 ${hm(w.end)}까지를 ${sleepName(ls,w.end)}(약 ${fmtMin(Math.round((w.end-ls)/6e4))})으로 남겨요.</p>`:`<p>지난밤 기록이 없어요. 몇 시쯤 잠들었나요?</p>`}
+ <div id="wkfix" ${l?'hidden':''}><p class="muted" style="margin-top:8px">${l?'그 뒤에 한 일이 더 있었다면 잠든 시각을 고쳐 주세요. 빠진 일은 나중에 빈 시간을 눌러 채울 수 있어요.':'모르면 "수면 기록 안 함"을 눌러요.'}</p><div class="row"><div class="grow"><label for="wks">잠든 시각</label><input type="time" id="wks" value="${l?hm(ls):''}"></div><div class="grow"><label for="wke">일어난 시각</label><input type="time" id="wke" value="${hm(w.end)}"></div></div></div>
+ <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn plain" data-act="wakeskip">수면 기록 안 함</button><span class="grow"></span>${l?'<button class="btn paper" data-act="wakeno" id="wkno">아니요</button><button class="btn" data-act="wakeyes" id="wkyes">맞아요</button>':''}<button class="btn" data-act="wakesave" id="wksave" ${l?'hidden':''}>저장</button></div>`;if(!d.open)d.showModal()}
+async function wakeFinish(s,e,est){const w=wake;wake=null;if(!w)return;let msg='';
+ if(s){const en=makeEntry(sleepName(s,e),'RE',s,e,est);en.photos=[];en.raw=w.text;S.entries.push(en);msg=`${en.text} ${est?'약 ':''}${fmtMin(en.minutes)}을 남겼어요.`}
+ const cls=splitClauses(w.text),rest=cls.filter(c=>!WAKE.test(c)).join('. ');
+ for(const h of habitRule(cls.filter(c=>WAKE.test(c)).join(' ')||w.text))if(h.type==='hcheck'){setHabit(h.habit.id,today(),true);msg+=` 습관 "${h.habit.name}" 체크.`}
+ await save();if($('#dlg').open)$('#dlg').close();
+ if(rest.length>1){render();$('#txt').value=rest;if(msg)toast(msg);return submit()} // 함께 말한 다른 일은 평소대로 정리한다
+ resetComposer();toast(msg||'수면은 남기지 않았어요.')}
+function wakeSave(){const w=wake,a=$('#wks').value,b=$('#wke').value;if(!a||!b)return toast('잠든 시각과 일어난 시각을 넣어 주세요.');
+ const near=(v,ref)=>{const[h,m]=v.split(':').map(Number),d=new Date(ref);d.setHours(h,m,0,0);if(d>ref)d.setDate(d.getDate()-1);return d}; // 기준보다 이르면서 가장 가까운 그 시각
+ const e=near(b,new Date(Date.now()+6e4)),s=near(a,new Date(e-6e4));if((e-s)/36e5>20)return toast('잠든 시각을 다시 확인해 주세요.');
+ wakeFinish(s,e,false)}
 /* ---------- AI 정리 (Lynn Log Protocol 3~6장, 8~9장) ---------- */
 let apiKey='',aiBusy=false,fbNote='';
 const AI_MODELS=[['claude-opus-5-5','Opus 5.5 · 가장 정확 (기본)'],['claude-sonnet-5-5','Sonnet 5.5 · 균형'],['claude-haiku-5-5','Haiku 5.5 · 가장 빠르고 저렴']];
@@ -1225,6 +1250,10 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(D.act==='yday'){recDate=addDays(today(),-1);manual={s:'',e:''};rerender();scrollTo(0,0);if(!listening)toggleMic(true)}
  else if(D.act==='ydayoff'){recDate=null;manual=null;rerender()}
  else if(D.act==='foldtodo'){S.settings.todoFold=S.settings.todoFold===false;save();rerender()}
+ else if(D.act==='wakeyes'){if(wake)wakeFinish(new Date(wake.last.end),wake.end,true)}
+ else if(D.act==='wakeno'){$('#wkfix').hidden=false;$('#wksave').hidden=false;$('#wkno').hidden=true;$('#wkyes').hidden=true;const q=$('#wkq');if(q)q.hidden=true;$('#wks').focus()}
+ else if(D.act==='wakesave')wakeSave();
+ else if(D.act==='wakeskip')wakeFinish(null);
  else if(D.act==='foldlog'){logOpen=!logOpen;rerender()}
  else if(D.act==='selx'){if(listening)toggleMic();selClear();render()}
  else if(D.edittodo)openTodo(D.edittodo);
