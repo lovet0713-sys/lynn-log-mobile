@@ -1,5 +1,5 @@
 // 저장해 둔 화면을 먼저 보여 주고, 없는 것만 받아온다. 새 버전은 앱이 version.json을 보고 저장분을 비운 뒤 다시 받는다(index.html의 checkUpdate).
-const CACHE = 'lynnlog-v0.31.0';
+const CACHE = 'lynnlog-v0.31.1';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'art/moon.png', 'art/nav-today.png', 'art/nav-think.png', 'art/nav-review.png', 'art/nav-stats.png', 'art/nav-settings.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'no-cache' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

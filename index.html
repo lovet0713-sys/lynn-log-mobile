@@ -342,7 +342,7 @@ input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padd
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.31.0';
+const APP_VERSION='0.31.1';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -569,7 +569,7 @@ function aiInput(text,now,man,extra,dd){const d=dd||today(),hmN=x=>pad(x.getHour
  return Object.assign({utterance:text,now:dstr(now)+' '+hmN(now)+' ('+WD[now.getDay()]+')',today:d,
   screen_time:man?hmN(man.start)+'–'+hmN(man.end):'',screen_engine:picked||'',
   open_todos:S.todos.filter(t=>!t.done).slice(-40).map(t=>({id:t.id,text:t.text,date:t.date})),
-  entries:entriesOf(d).map(e=>({start:e.start?hm(e.start):'',end:hm(e.end),engine:e.engine,text:e.text})),last_entry_end:dd?'':(p=>p?hmN(p):'')(prevEnd(now)),habits:habits().map(h=>({id:h.id,name:h.name,done_today:hdone(h.id,d)})),
+  entries:(dd?[]:entriesOf(d)).map(e=>({start:e.start?hm(e.start):'',end:hm(e.end),engine:e.engine,text:e.text})),last_entry_end:dd?'':(p=>p?hmN(p):'')(prevEnd(now)),habits:habits().map(h=>({id:h.id,name:h.name,done_today:!dd&&hdone(h.id,d)})), // 지난 날을 쓸 때 그 날의 기록과 체크는 보내지 않는다 (Protocol 9장, 11장 8번)
   answered_today:day(d).answers||[]},extra||{})}
 async function callAI(input,opt){opt=opt||{};const model=S.settings.ai.model,big=!/haiku/.test(model),ac=new AbortController(),tm=setTimeout(()=>ac.abort(),opt.ms||30000);
  const body={model,max_tokens:16000,system:opt.system||aiSystem(),messages:[{role:'user',content:JSON.stringify(input)}],output_config:{effort:opt.effort||'low',format:{type:'json_schema',schema:opt.schema||AI_SCHEMA}}};
