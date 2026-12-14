@@ -342,7 +342,7 @@ input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padd
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.32.0';
+const APP_VERSION='0.32.1';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -938,7 +938,13 @@ function feedback(d){const es=entriesOf(d),by=sumByEngine(es),tot=Object.values(
  const un=es.filter(e=>e.minutes==null).length;if(un)out.push(`시간이 비어 있는 기록이 ${un}건 있어요. 눌러서 채울 수 있어요.`);
  if(dy.condition===1&&tot>=240)out.push('컨디션이 낮은 날인데도 많이 움직였어요. 내일은 강도를 낮춰도 괜찮아요.');
  return out}
-function engineBars(by){const max=Math.max(1,...Object.values(by));return engines().filter(e=>by[e.id]).map(e=>`<div class="erow"><span>${e.id} ${esc(e.name)}</span><div class="bar"><i style="--c:${e.color};width:${by[e.id]/max*100}%"></i></div><span>${fmtMin(by[e.id])}</span></div>`).join('')||'<p class="muted empty">측정된 시간이 없어요.</p>'}
+/* 막대 줄: RE는 코드는 그대로 두고 회복과 수면(낮잠 포함) 두 줄로 나눈다 */
+const isRest=t=>/수면|취침|밤잠|잠자|낮잠/.test(t);
+function engRows(es){const out=[];for(const e of engines()){const mine=es.filter(x=>x.engine===e.id);if(!mine.length)continue;
+  const parts=e.id==='RE'?[[e.id,e.name,mine.filter(x=>!isRest(x.text)),1],[e.id+':sleep','수면',mine.filter(x=>isRest(x.text)),.55]]:[[e.id,e.name,mine,1]];
+  for(const[key,name,list,op]of parts)if(list.length)out.push({key,e,name,mine:list,op,v:list.reduce((a,x)=>a+(x.minutes||0),0)})}
+ return out}
+function engineBars(es){const rows=engRows(es).filter(r=>r.v),max=Math.max(1,...rows.map(r=>r.v));return rows.map(r=>`<div class="erow"><span>${r.e.id} ${esc(r.name)}</span><div class="bar"><i style="--c:${r.e.color};opacity:${r.op};width:${r.v/max*100}%"></i></div><span>${fmtMin(r.v)}</span></div>`).join('')||'<p class="muted empty">측정된 시간이 없어요.</p>'}
 /* 엔진을 누르면 그 엔진에서 시간을 많이 쓴 낱말을 크게 보여 준다 */
 let openEng=null;
 const KW_STOP=new Set(['그리고','그냥','조금','잠깐','계속','내내','주로','대부분','오늘','어제','방금','아까','관련','정도','이것','그것','했어','하기','한것','등']);
@@ -951,15 +957,15 @@ function kwOf(es){const m={};for(const e of es){const mins=e.start?Math.max(5,Ma
 function brushLoad(){if($('#brfont'))return;const l=document.createElement('link');l.id='brfont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Yeon+Sung&family=Nanum+Brush+Script&display=swap';document.head.appendChild(l);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>setTimeout(fitCalli,50))}
 /* 낱말을 줄로 묶는다: 첫 줄은 가장 큰 낱말 하나, 아래로 갈수록 여러 낱말을 작게. 줄마다 너비를 맞춰 한 덩어리가 되게 한다 */
 function calliLines(k){const lines=[[k[0][0]]];let i=1,target=4;while(i<k.length&&lines.length<6){const ln=[];let n=0;while(i<k.length&&(n<target||!ln.length)){ln.push(k[i][0]);n+=k[i][0].length+1;i++}lines.push(ln);target+=2}return lines}
-function cloudHtml(es,color){const k=kwOf(es).slice(0,12);if(!k.length)return'';brushLoad();const g=eng(es[0].engine),mins=es.reduce((a,e)=>a+(e.start?Math.round((new Date(e.end)-new Date(e.start))/60000):0),0),W=[1,.9,1,.84,.96,.88];
+function cloudHtml(es,color,name){const k=kwOf(es).slice(0,12);if(!k.length)return'';brushLoad();const g=eng(es[0].engine),mins=es.reduce((a,e)=>a+(e.start?Math.round((new Date(e.end)-new Date(e.start))/60000):0),0),W=[1,.9,1,.84,.96,.88];
  return`<div class="calli" style="--c:${color}" role="img" aria-label="많이 나온 낱말: ${esc(k.slice(0,5).map(x=>x[0]).join(', '))}"><div class="cblock">${calliLines(k).map((ln,j)=>{const t=ln.join(' ');return`<div class="cl ${j<1?'key':''}" data-w="${W[j%6]}" style="font-size:${Math.max(18,Math.min(66,Math.round(230*W[j%6]/(t.length*.82))))}px;opacity:${j<1?1:(1-.06*j).toFixed(2)}"><span>${esc(t)}</span></div>`}).join('')}
- <div class="csign"><span>${esc(g.name)}${mins?' · '+fmtMin(mins):''}</span><i class="seal" aria-hidden="true">${esc(g.id)}</i></div></div></div>`}
+ <div class="csign"><span>${esc(name||g.name)}${mins?' · '+fmtMin(mins):''}</span><i class="seal" aria-hidden="true">${esc(g.id)}</i></div></div></div>`}
 function fitCalli(){document.querySelectorAll('.calli .cblock').forEach(b=>{const W=b.clientWidth;if(!W)return;b.querySelectorAll('.cl').forEach(l=>{const sp=l.firstElementChild;l.style.fontSize='40px';const w=sp.getBoundingClientRect().width;if(w)l.style.fontSize=Math.max(16,Math.min(70,40*W*(+l.dataset.w)/w)).toFixed(1)+'px'})})}
-function engineDrop(es){const by=sumByEngine(es),tot=Object.values(by).reduce((a,b)=>a+b,0),max=Math.max(1,...Object.values(by)),list=engines().filter(e=>es.some(x=>x.engine===e.id));
- if(!list.length)return'<p class="muted empty">기록이 없어요.</p>';if(openEng&&!list.some(e=>e.id===openEng))openEng=null;
- return list.map(e=>{const mine=es.filter(x=>x.engine===e.id),v=by[e.id]||0,op=openEng===e.id;
-  return`<button class="erow edrop" data-engopen="${e.id}" aria-expanded="${op}"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div class="bar"><i style="--c:${e.color};width:${v/max*100}%"></i></div><span>${v?fmtMin(v):'시간 미정'} <span aria-hidden="true">${op?'▴':'▾'}</span></span></button>
-  ${op?`<div class="epanel" style="--c:${e.color}">${cloudHtml(mine,e.color)}<p class="muted" style="text-align:center;font-size:12px;margin:6px 0 2px">기록 ${mine.length}건${tot&&v?' · 하루 기록의 '+Math.round(v/tot*100)+'%':''}</p>${mine.map(entryHtml).join('')}</div>`:''}`}).join('')}
+function engineDrop(es){const list=engRows(es),tot=list.reduce((a,r)=>a+r.v,0),max=Math.max(1,...list.map(r=>r.v));
+ if(!list.length)return'<p class="muted empty">기록이 없어요.</p>';if(openEng&&!list.some(r=>r.key===openEng))openEng=null;
+ return list.map(r=>{const e=r.e,mine=r.mine,v=r.v,op=openEng===r.key;
+  return`<button class="erow edrop" data-engopen="${r.key}" aria-expanded="${op}"><span><b style="color:${e.color}">${e.id}</b> ${esc(r.name)}</span><div class="bar"><i style="--c:${e.color};opacity:${r.op};width:${v/max*100}%"></i></div><span>${v?fmtMin(v):'시간 미정'} <span aria-hidden="true">${op?'▴':'▾'}</span></span></button>
+  ${op?`<div class="epanel" style="--c:${e.color}">${cloudHtml(mine,e.color,r.name)}<p class="muted" style="text-align:center;font-size:12px;margin:6px 0 2px">기록 ${mine.length}건${tot&&v?' · 하루 기록의 '+Math.round(v/tot*100)+'%':''}</p>${mine.map(entryHtml).join('')}</div>`:''}`}).join('')}
 /* 회고를 저장하면 줄 노트에 손글씨로 적은 일기장처럼 보여 준다 */
 let reviewEdit=false;
 function fontLoad(){if($('#hwfont'))return;const l=document.createElement('link');l.id='hwfont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap';document.head.appendChild(l)}
@@ -1100,7 +1106,7 @@ function vStats(){const r=rangeStats(),rate=r.ts.length?Math.round(r.ts.filter(t
  const hits=query?S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50):[];
  const C={cmp:cmpHtml(),range:`<div class="chips" style="margin-bottom:12px"><button class="chip ${range==='week'?'on':''}" data-range="week">이번 주</button><button class="chip ${range==='month'?'on':''}" data-range="month">이번 달</button><span class="grow"></span><span class="muted" style="align-self:center">${r.a.slice(5)} ~ ${r.b.slice(5)}</span></div>
  <div class="stat"><div><b>${r.days}일</b><span class="muted">기록한 날</span></div><div><b>${fmtMin(r.tot)}</b><span class="muted">측정된 시간</span></div><div><b>${rate}%</b><span class="muted">할 일 완료</span></div></div>`,
- eng:`<h2>엔진별 시간</h2>${engineBars(r.by)}<button class="btn paper" data-act="exportrange" style="margin-top:10px">요약 내보내기</button>`,
+ eng:`<h2>엔진별 시간</h2>${engineBars(r.es)}<button class="btn paper" data-act="exportrange" style="margin-top:10px">요약 내보내기</button>`,
  search:`<h2>기록 검색</h2><input type="search" id="q" placeholder="찾을 말" aria-label="기록 검색" value="${esc(query)}">
  <div id="hits">${hitsHtml(hits)}</div>`};
  return pageHead('<div class="date">통계</div>')+statsOrder().map(k=>`<div class="card mv" data-card="${k}"><button class="grip" data-grip aria-label="${CARD_NAMES[k]} 상자 순서 바꾸기"><i></i></button>${C[k]}</div>`).join('')+(sel?sheetHtml():'')}
