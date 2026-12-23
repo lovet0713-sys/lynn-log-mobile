@@ -342,7 +342,7 @@ input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padd
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.33.0';
+const APP_VERSION='0.34.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -400,19 +400,28 @@ const TC='(오전|오후|아침|새벽|낮|저녁|밤)?\\s*(\\d{1,2})\\s*시\\s*
 const RE_RANGE=new RegExp(TC+'\\s*(?:부터|에서|~|-)\\s*'+TC+'(?:\\s*까지)?'),RE_SINCE=new RegExp(TC+'\\s*부터');
 /* 말 속의 시간 표현: 구간이면 {kind:'range'}, 길이면 {kind:'dur'} */
 /* "아까부터 (지금까지)" = 직전 기록이 끝난 때부터 지금까지 */
-const RE_AGO=/(아까|좀\s*전|조금\s*전|방금\s*전?|그때|그\s*[뒤후]로?)\s*부터(\s*(지금|여태|이제)\s*까지)?/,RE_TILLNOW=/(지금|여태|이제)\s*까지/;
+const RE_UNTIL=new RegExp(TC+'\\s*(?:쯤|경)?\\s*까지'),RE_AT=new RegExp(TC+'\\s*(?:쯤|경)?\\s*(?:에는|에|엔)(?![서게])');
+/* "지금 시간이 1시야"는 지금 시각을 말한 것일 뿐 기록이 아니다 */
+const RE_NOWIS=new RegExp('(지금|현재)\\s*(시간|시각)?\\s*(이|은|는)?\\s*'+TC+'\\s*(쯤)?\\s*(이야|이에요|예요|이다|이네|임|야|네|다)\\s*[.!]?\\s*$'),WAKEC=/일어난|일어나|일어났|기상|잠\s*깼|눈\s*떴/;
+const RE_AGO=/(아까|좀\s*전|조금\s*전|방금\s*전?|그때|그\s*[뒤후]로?)\s*부터(\s*(지금|여태|이제)\s*까지)?/,RE_TILLNOW=/(지금|여태|이제|방금)\s*까지/;
 function prevEnd(now){const p=entriesOf(today()).filter(x=>new Date(x.end)<=now).sort((a,b)=>a.end.localeCompare(b.end)).pop();return p?new Date(p.end):null}
 function timeOf(t,now){let m=t.match(RE_RANGE);const mn=(a,b)=>a?+a:b?30:0;
  const ago=t.match(RE_AGO);if(ago&&!m&&!RE_SINCE.test(t)){const p=prevEnd(now);if(p&&p<now)return{kind:'range',start:p,end:now,hits:[ago[0]]}}
  if(m){const e=atClock(m[5]||m[1],+m[6],mn(m[7],m[8]),now),s=atClock(m[1],+m[2],mn(m[3],m[4]),e);if(s<e)return{kind:'range',start:s,end:e,hits:[m[0]]}}
  m=t.match(RE_SINCE);if(m){const s=atClock(m[1],+m[2],mn(m[3],m[4]),now);if(s<now)return{kind:'range',start:s,end:now,hits:[m[0]]}}
- let mins=0;const hits=[],h=t.match(/(\d+(?:\.\d+)?)\s*시간(\s*반)?/);if(h){mins+=Math.round(parseFloat(h[1])*60)+(h[2]?30:0);hits.push(h[0])}
- const mm=t.match(/(\d+)\s*분/);if(mm){mins+=+mm[1];hits.push(mm[0])}
- return mins>0&&mins<=960?{kind:'dur',mins,hits}:null}
+ const mu=t.match(RE_UNTIL),ma=mu?null:t.match(RE_AT),rest=mu||ma?t.replace((mu||ma)[0],' '):t; // 시각 하나만 말한 경우: "12시까지"는 끝, "10시에"는 시작
+ let mins=0;const hits=[],h=rest.match(/(\d+(?:\.\d+)?)\s*시간(\s*반)?/);if(h){mins+=Math.round(parseFloat(h[1])*60)+(h[2]?30:0);hits.push(h[0])}
+ const mm=rest.match(/(\d+)\s*분/);if(mm){mins+=+mm[1];hits.push(mm[0])}
+ const dur=mins>0&&mins<=960?{kind:'dur',mins,hits}:null;
+ if(mu||ma){m=mu||ma;const p=[m[1],+m[2],mn(m[3],m[4])],at=atClock(p[0],p[1],p[2],now);
+  if(dur)return mu?{kind:'range',start:new Date(at-mins*6e4),end:at,hits:[m[0],...hits]}:{kind:'range',start:at,end:new Date(Math.min(+now,+at+mins*6e4)),hits:[m[0],...hits]};
+  if(mu){const m2=rest.match(RE_AT);if(m2){const s=atClock(m2[1],+m2[2],mn(m2[3],m2[4]),at);if(s<at)return{kind:'range',start:s,end:at,hits:[m[0],m2[0]]}}} // "2시에 시작해서 4시까지"
+  return mu?{kind:'until',end:at,p,hits:[m[0]]}:{kind:'at',start:at,p,hits:[m[0]]}}
+ return dur}
 
 /* ---------- 말한 내용 나누기: 기록 / 할 일 추가 / 할 일 완료 ---------- */
 const NOSPLIT=/(려고|다고|라고|냐고|자고|창고|광고|보고|사고|최고|참고|경고|예고|원고|재고|냉장고)$/;
-function splitClauses(t){return t.replace(/(그리고|그\s?다음에?|그러고\s?나서|그\s?후에)\s*/g,'|').replace(/(?<!\d)[.,;](?!\d)\s*/g,'|')
+function splitClauses(t){return t.replace(/(그리고|그\s?다음에?|그러고\s?나서|그\s?후에)\s*/g,'|').replace(/(?<!\d)[.,;](?!\d)\s*/g,'|').replace(/(다음에|뒤에|후에|고\s?나서|다가|일어나서|일어나자)\s+(?=\S)/g,'$1|')
  .replace(/([가-힣]+고)\s+(?=\S)/g,(m,w)=>NOSPLIT.test(w)?m:w+'|').split('|').map(x=>x.trim()).filter(x=>x.length>1)}
 const TODO_CUE=/(야\s*(해|돼|됨|함|한다|겠|지)|할\s*거|거(야|예요|임)[.!]?$|예정|하려고|할\s*일|투두|todo|잊지\s*말|할게|추가해)/i;
 const FUTURE=/(내일|모레|이따|나중에|다음\s*주)/,CHECK_ONLY=/(체크|완료\s*처리|완료로|완료\s*표시)/;
@@ -424,30 +433,47 @@ function intentOf(c,open){const m=bestTodo(c,open),fut=FUTURE.test(c);
  if(m&&!fut&&DONE_CUE.test(c))return{kind:'rec',todo:m};
  if(TODO_CUE.test(c)||(fut&&!DONE_CUE.test(c)))return{kind:'todo'};
  return{kind:'rec',todo:null}}
-function cleanTodo(c){return c.replace(/^(오늘|내일|모레|이따가?|나중에)\s*/,'').replace(/^(할\s*일|투두|todo)\s*(은|는|로|에)?\s*[:,]?\s*/i,'')
- .replace(/\s*(을|를)?\s*(해야\s*(해요?|돼요?|함|한다|겠어요?|겠다|지)?|할\s*거(야|예요)?|할\s*예정(이야|이에요)?|하려고(\s*해요?)?|할게요?|하기|추가해\s*(줘|주세요)?|잊지\s*말\S*)\s*[.!]?$/,'').trim()||c}
-const stripT=c=>{let x=c.raw;if(c.tm)for(const h of c.tm.hits)x=x.replace(h,' ');return x.replace(RE_AGO,' ').replace(RE_TILLNOW,' ').replace(/^\s*(오늘|방금|아까)\s*/,'').replace(/^\s*(계속|내내)\s+/,'').replace(/\s*동안\s*/,' ').replace(/\s+/g,' ').trim()||c.raw};
-function analyze(text,now,manual){const open=todosOf(today()).filter(t=>!t.done);
- let cl=splitClauses(normNum(text)).map(raw=>{const it=intentOf(raw,open);return{raw,tm:timeOf(raw,now),kind:it.kind,todo:it.todo,eng:classify(raw),w:/조금|잠깐|살짝|약간|잠시/.test(raw)?1:/주로|대부분|계속|내내|많이|거의/.test(raw)?3:2}});
+function cleanTodo(c){return c.replace(/^(오늘|내일|모레|이따가?|나중에|지금|이제)\s*/,'').replace(/^(할\s*일|투두|todo)\s*(은|는|로|에)?\s*[:,]?\s*/i,'')
+ .replace(/\s*(을|를)?\s*(해야\s*(해요?|돼요?|함|한다|겠어요?|겠다|지)?|할\s*거(야|예요)?|할\s*예정(이야|이에요)?|하려고(\s*(해요?|하니까|하는데|했는데|함))?|할게요?|하기|추가해\s*(줘|주세요)?|잊지\s*말\S*)\s*[.!]?$/,'').trim()||c}
+const stripT=c=>{let x=c.raw;if(c.tm)for(const h of c.tm.hits)x=x.replace(h,' ');return x.replace(RE_AGO,' ').replace(RE_TILLNOW,' ').replace(/^\s*(오늘|방금|아까|지금|이제)\s*/,'').replace(/^\s*(계속|내내)\s+/,'').replace(/\s*동안\s*/,' ').replace(/\s+/g,' ').trim()||c.raw};
+/* from: 일어난 시각처럼 이 말보다 앞에 놓인 이정표 */
+function analyze(text,now,manual,from){const open=todosOf(today()).filter(t=>!t.done);
+ let cl=splitClauses(normNum(text)).map(r=>r.replace(RE_NOWIS,'').trim()).filter(r=>r.length>1).map(raw=>{const it=intentOf(raw,open);return{raw,tm:timeOf(raw,now),kind:it.kind,todo:it.todo,eng:classify(raw),w:/조금|잠깐|살짝|약간|잠시/.test(raw)?1:/주로|대부분|계속|내내|많이|거의/.test(raw)?3:2}});
  if(!cl.length)cl=[{raw:text,tm:null,kind:'rec',todo:null,eng:classify(text),w:2}];
  const out=[];
- for(const c of cl){const p=out[out.length-1];
-  if(p&&p.kind==='rec'&&c.kind==='rec'&&!c.tm&&!c.todo&&(!c.eng||!p.eng||c.eng===p.eng)){p.raw+=' '+c.raw;p.eng=p.eng||c.eng}else out.push(c)}
+ for(const c of cl){const p=out[out.length-1],pk=p&&p.tm&&p.tm.kind;
+  if(p&&p.kind==='rec'&&c.kind==='rec'&&!c.tm&&!c.todo&&pk!=='until'&&pk!=='at'&&(!c.eng||!p.eng||c.eng===p.eng)){p.raw+=' '+c.raw;p.eng=p.eng||c.eng}else out.push(c)}
+ const recs=out.filter(c=>c.kind==='rec'),D=x=>x instanceof Date;
+ /* 하나만 말한 시각은 뒤에서부터 맞춘다: 뒤의 시각보다 이르면서 가장 가까운 때 */
+ let ref=now;for(let i=recs.length-1;i>=0;i--){const tm=recs[i].tm;if(!tm)continue;
+  if(tm.kind==='until'){tm.end=atClock(tm.p[0],tm.p[1],tm.p[2],ref);ref=tm.end}else if(tm.kind==='at'){tm.start=atClock(tm.p[0],tm.p[1],tm.p[2],ref);ref=tm.start}else if(tm.kind==='range'&&tm.start<ref)ref=tm.start}
+ /* 묶기: 시간을 말한 절에서 새 묶음. "~까지"는 그 묶음을 닫고, 뒤의 일은 그 시각 이후다. 일어났다는 말은 기록 없이 이정표만 남긴다 */
  const groups=[];let g=null;
- for(const c of out.filter(c=>c.kind==='rec')){if(c.tm||!g){g={tm:c.tm,items:[]};groups.push(g)}g.items.push(c)}
+ for(const c of recs){const k=c.tm&&c.tm.kind;
+  if(k==='at'&&WAKEC.test(c.raw)){groups.push({tm:c.tm,items:[],anchor:true});c.skip=true;g=null;continue}
+  if(k==='until'&&g&&(!g.tm||g.tm.kind==='at')){g.tm=g.tm?{kind:'range',start:g.tm.start,end:c.tm.end}:c.tm;g.items.push(c);g=null;continue}
+  if(c.tm||!g){g={tm:c.tm,items:[]};groups.push(g)}g.items.push(c);if(k==='until')g=null}
  let cur=now,usesOngoing=false;
- for(let i=groups.length-1;i>=0;i--){const G=groups[i];
-  if(G.tm&&G.tm.kind==='range'){G.s=G.tm.start;G.e=G.tm.end}
-  else if(G.tm){G.e=cur;G.s=new Date(cur-G.tm.mins*60000);cur=G.s}
-  else if(manual){G.s=manual.start;G.e=manual.end}
-  else if(S.ongoing&&!recDate){G.s=new Date(S.ongoing.start);G.e=now;usesOngoing=true}
-  else{const prev=entriesOf(today()).filter(x=>new Date(x.end)<=now).sort((a,b)=>a.end.localeCompare(b.end)).pop();
-   if(prev&&now-new Date(prev.end)<=180*60000){G.s=new Date(prev.end);G.e=now;G.est=true}else{G.s=null;G.e=now}}
+ for(let i=groups.length-1;i>=0;i--){const G=groups[i],k=G.tm&&G.tm.kind;
+  if(k==='range'){G.s=G.tm.start;G.e=G.tm.end}
+  else if(k==='dur'){G.e=cur;G.s=new Date(cur-G.tm.mins*60000);cur=G.s}
+  else if(k==='until')G.e=G.tm.end;
+  else if(k==='at'){G.s=G.tm.start;if(G.anchor)G.e=G.s}}
+ groups.forEach((G,i)=>{const k=G.tm&&G.tm.kind,P=groups[i-1],X=groups[i+1];
+  if(k==='until'){const a=P?P.e:from||null; // 앞 이정표가 시작이다
+   if(D(a)&&a<G.e)G.s=a;else{const pv=prevEnd(G.e);if(pv&&G.e-pv<=180*60000){G.s=pv;G.est=true}else G.s=null}}
+  else if(k==='at'&&!G.anchor){const b=X&&D(X.s)?X.s:now;if(b>G.s&&(X||b-G.s<=180*60000)){G.e=b;G.est=!X}else{G.s=null;G.e=now}}
+  else if(!k){
+   if(P&&D(P.e)&&(!X||D(X.s))&&(X?X.s:now)>P.e){G.e=X?X.s:now;G.s=G.e-P.e<=180*60000?P.e:null} // 세 시간 넘게 비면 짐작하지 않는다 // 앞뒤 이정표 사이
+   else if(manual){G.s=manual.start;G.e=manual.end}
+   else if(S.ongoing&&!recDate){G.s=new Date(S.ongoing.start);G.e=now;usesOngoing=true}
+   else{const prev=prevEnd(now)||(from&&from<now?from:null);
+    if(prev&&now-prev<=180*60000){G.s=prev;G.e=now;G.est=true}else{G.s=null;G.e=now}}}
   const n=G.items.length,W=G.items.reduce((a,c)=>a+c.w,0),totM=G.s?Math.round((G.e-G.s)/60000):0;let left=totM,t=G.s?+G.s:0;
   G.items.forEach((c,j)=>{c.gest=!!G.est;c.est=!!G.est||n>1;if(!G.s){c.start=null;c.end=G.e;return}
    let m=j===n-1?left:(totM>=n*10?Math.round(totM*c.w/W/5)*5:Math.floor(totM*c.w/W));m=Math.max(0,Math.min(m,left-(n-1-j)));
-   c.start=new Date(t);c.end=new Date(t+m*60000);t+=m*60000;left-=m})}
- const items=out.map(c=>c.kind==='todo'?{type:'todo',text:cleanTodo(stripT(c)),date:/모레/.test(c.raw)?addDays(today(),2):/내일/.test(c.raw)?addDays(today(),1):today()}
+   c.start=new Date(t);c.end=new Date(t+m*60000);t+=m*60000;left-=m})});
+ const items=out.filter(c=>!c.skip).map(c=>c.kind==='todo'?{type:'todo',text:cleanTodo(stripT(c.tm&&(c.tm.kind==='at'||c.tm.kind==='until')?{raw:c.raw,tm:null}:c)),date:/모레/.test(c.raw)?addDays(today(),2):/내일/.test(c.raw)?addDays(today(),1):today()}
   :c.kind==='check'?{type:'check',todo:c.todo}
   :{type:'rec',text:stripT(c),eng:c.eng,start:c.start,end:c.end,est:c.est,gest:c.gest,check:c.todo||null});
  return{items,usesOngoing}}
@@ -481,7 +507,7 @@ function fixTimes(dr){const m=dr.man,b=dr.back,recs=dr.items.filter(i=>i.type===
   if(s&&e>s){r.start=s;r.end=e;delete r.notime;delete r.mins}
   else{r.mins=r.start&&dur?Math.round((r.end-r.start)/6e4):0;r.start=null;r.end=atOn(b,'12:00');r.notime=true;r.est=false;r.gest=false}}} // 모르는 시각은 지어내지 않는다
 async function submit(){if(aiBusy)return;const text=$('#txt').value.trim();if(!text&&!pendingPhotos.length)return toast('내용을 말하거나 적어 주세요.');
- const gap=wakeGap;wakeGap=null; // 기상 팝업에서 넘어온 "잠들기 전에 한 일": 그 구간이 곧 기록 시간이다
+ const gap=wakeGap;wakeGap=null;const from=!gap&&wakeFrom&&wakeFrom.text===text?wakeFrom.at:null;if(!gap)wakeFrom=null; // 기상 팝업에서 넘어온 "잠들기 전에 한 일": 그 구간이 곧 기록 시간이다
  if(!gap&&!recDate&&!manual&&!S.ongoing&&text){const w=wakeCheck(text,new Date());if(w){wake=w;return openWake()}}
  const back=gap?(ldate(gap.end)!==today()?ldate(gap.end):null):recDate,now=gap?gap.end:back?atOn(back,'23:59'):new Date(),man=gap||manualRange(now);if(man===false)return;const spoken=timeOf(normNum(text),now);
  if(!back&&!man&&!spoken&&!S.ongoing&&text.length<=40&&/시작(할게요?|합니다|한다|해요?|함)?[.!]?\s*$/.test(text)){
@@ -491,24 +517,25 @@ async function submit(){if(aiBusy)return;const text=$('#txt').value.trim();if(!t
   draft={items:[{type:'rec',text:S.ongoing.text,eng:picked||S.ongoing.engine,start:new Date(S.ongoing.start),end:now}],usesOngoing:true};return commit()}
  draft=null;fbNote='';
  if(text&&aiReady()&&(back||!S.ongoing)){setBusy(true);
-  try{draft=fromAI(await callAI(aiInput(text,now,man,gap?{context:'잠들기 전에 한 일을 적은 것이다. 수면은 이미 따로 기록했으니 SL 기록을 만들지 않는다.'}:null,back)),now,text,back)}
+  try{draft=fromAI(await callAI(aiInput(text,now,man,gap?{context:'잠들기 전에 한 일을 적은 것이다. 수면은 이미 따로 기록했으니 SL 기록을 만들지 않는다.'}:from?{context:'Lynn은 '+hm(from)+'에 일어났다. 수면은 이미 따로 기록했다. 그 시각이 첫 일의 시작 이정표다.'}:null,back)),now,text,back)}
   catch(e){fbNote=e.message==='key'?'API 키가 맞지 않아 규칙으로 정리했어요. 설정에서 키를 확인해 주세요.':'AI에 닿지 못해 기기 안의 규칙으로 정리했어요.'}
   setBusy(false)}
  if((!draft||!draft.items.length)&&text&&isQ(text))draft={items:[{type:'note',text,answer:''}],raw:text};
  if(draft&&draft.items.length&&draft.items.every(i=>i.type==='note')){const ns=draft.items,keep=fbNote;await commit();fbNote=keep;return showAnswer(ns)}
  if(draft&&draft.items.length&&draft.items.every(i=>i.type==='thought'))return commit();
- if((!draft||!draft.items.length)&&text&&!pendingPhotos.length){const hr=habitRule(text);if(hr.length&&(hr[0].type==='habit'||text.length<=20))draft={items:hr,raw:text};else if(hr.length){draft=analyze(text,now,man);draft.raw=text;draft.items.push(...hr);draft.items.filter(i=>i.type==='rec').forEach(r=>r.eng=picked||r.eng||'LE')}}
- if(!draft||!draft.items.length){draft=analyze(text||'사진 기록',now,man);draft.raw=text;draft.items.filter(i=>i.type==='rec').forEach(r=>r.eng=picked||r.eng||'LE')}
+ if((!draft||!draft.items.length)&&text&&!pendingPhotos.length){const hr=habitRule(text);if(hr.length&&(hr[0].type==='habit'||text.length<=20))draft={items:hr,raw:text};else if(hr.length){draft=analyze(text,now,man,from);draft.raw=text;draft.items.push(...hr);draft.items.filter(i=>i.type==='rec').forEach(r=>r.eng=picked||r.eng||'LE')}}
+ if(!draft||!draft.items.length){draft=analyze(text||'사진 기록',now,man,from);draft.raw=text;draft.items.filter(i=>i.type==='rec').forEach(r=>r.eng=picked||r.eng||'LE')}
  if(gap)draft.items=draft.items.filter(i=>i.type!=='rec'||!/^(수면|취침|잠|잤어)$/.test(i.text.trim())).map(i=>{if(i.type==='rec'&&i.eng==='SL')i.eng=classify(i.text.replace(/잤|잠들/g,''))||'RE';return i}); // 수면은 이미 남겼다
  draft.man=man;draft.back=back;draft.said=saidClock(text);fixTimes(draft);
  const recs=draft.items.filter(i=>i.type==='rec');
  if(draft.items.length===1&&(recs.length===1&&!recs[0].check||draft.items[0].type==='hcheck')&&!(draft.questions||[]).length&&!(back&&!man&&draft.said&&recs.length))return commit(); // 어제 일을 말한 시각으로 옮길 때는 오전·오후를 눈으로 확인하고 저장한다
  showDraft()}
 /* ---------- 일어났다고 말하면: 마지막 기록이 맞는지 묻고, 그때부터 일어난 때까지를 수면으로 남긴다 ---------- */
-const WAKE=/(일어났|일어남|기상\s*(했|함|이야|완료)|기상\s*[.!]?\s*$|잠에서\s*깼|잠\s*깼|눈\s*떴)/,RE_WAKEAT=new RegExp(TC+'\\s*(?:쯤|경)?\\s*(?:에|엔)?\\s*(?:쯤)?\\s*(?:일어|기상|깼|눈|잠)');
+const WAKE=/(일어났|일어남|일어난\s*(다음|뒤|후|이후)|일어나서|일어나자|기상\s*(했|함|이야|완료)|기상\s*[.!]?\s*$|잠에서\s*깼|잠\s*깼|눈\s*떴)/,RE_WAKEAT=new RegExp(TC+'\\s*(?:쯤|경)?\\s*(?:에|엔)?\\s*(?:쯤)?\\s*(?:일어|기상|깼|눈|잠)');
 let wake=null;
 function wakeCheck(text,now){if(!WAKE.test(text)||/못\s*일어/.test(text))return null;
  const m=normNum(text).match(RE_WAKEAT),end=m?atClock(m[1],+m[2],m[3]?+m[3]:m[4]?30:0,now):now;
+ if(S.entries.some(e=>e.engine==='SL'&&e.start&&new Date(e.start)<end&&end-new Date(e.end)<3*36e5))return null; // 그 잠은 이미 남겼다
  let last=S.entries.filter(e=>!e.notime&&new Date(e.end)<=end).sort((a,b)=>a.end.localeCompare(b.end)).pop()||null;
  if(last){const gap=(end-new Date(last.end))/36e5;if(gap<2)return null;if(gap>20)last=null} // 두 시간 안에 기록이 있으면 자다 깬 것이 아니다. 너무 오래된 기록은 지난밤 것이 아니다
  return{text,end,last}}
@@ -528,12 +555,13 @@ function wakeUpd(){const q=$('#wkq'),mid=$('#wkmid');if(!wake||!q)return;const t
  mid.hidden=!gap;if(gap)$('#wkml').textContent=`${hm(t.ls)}–${hm(t.s)}에는 무엇을 했나요?`;
  q.textContent=!t?'':(t.e-t.s)/36e5>20?'잠든 시각을 다시 확인해 주세요.':`${hm(t.s)}부터 ${hm(t.e)}까지를 ${sleepName(t.s,t.e)}(${+t.s===+(t.ls||0)?'약 ':''}${fmtMin(Math.round((t.e-t.s)/6e4))})으로 남겨요.`}
 /* mid: 마지막 기록과 잠든 시각 사이에 한 일 {start,end,text}. 수면을 남긴 뒤 그 구간의 기록으로 평소처럼 정리한다 */
-let wakeGap=null,wakeRest='';
+let wakeGap=null,wakeRest='',wakeFrom=null;
 async function wakeFinish(s,e,est,mid){const w=wake;wake=null;if(!w)return;let msg='';
  if(s){const en=makeEntry(sleepName(s,e),'SL',s,e,est);en.photos=[];en.raw=w.text;S.entries.push(en);msg=`${en.text} ${est?'약 ':''}${fmtMin(en.minutes)}을 남겼어요.`}
  const cls=splitClauses(w.text),rest=cls.filter(c=>!WAKE.test(c)).join('. ');
  for(const h of habitRule(cls.filter(c=>WAKE.test(c)).join(' ')||w.text))if(h.type==='hcheck'){setHabit(h.habit.id,today(),true);msg+=` 습관 "${h.habit.name}" 체크.`}
  await save();if($('#dlg').open)$('#dlg').close();
+ if(rest.length>1)wakeFrom={text:rest,at:e||w.end};
  if(mid){wakeRest=rest.length>1?rest:'';wakeGap={start:mid.start,end:mid.end};render();$('#txt').value=mid.text;if(msg)toast(msg);return submit()} // 잠들기 전에 한 일을 그 구간의 기록으로 정리한다
  if(rest.length>1){render();$('#txt').value=rest;if(msg)toast(msg);return submit()} // 함께 말한 다른 일은 평소대로 정리한다
  resetComposer();toast(msg||'수면은 남기지 않았어요.')}
@@ -561,6 +589,7 @@ ${engines().map(e=>e.id+' '+e.name+': '+({DE:'박사 연구와 학위. 논문 �
 1. "9시부터 10시 반까지" → 말한 시작과 끝. 2. "1시부터" → 말한 시각부터 지금까지. 2-1. "아까부터", "좀 전부터", "방금 전부터", "그때부터", "그 뒤로"처럼 시각 없이 앞을 가리키는 말 → 입력의 last_entry_end(직전 기록이 끝난 때)가 시작이다. "지금까지", "여태", "계속"은 끝이 now라는 뜻이다. 그래서 "아까부터 지금까지 계속 ○○ 했어"는 last_entry_end–now의 record 하나이고 estimated=false, 3시간 제한도 없다. last_entry_end가 ""이면 start·end를 ""로 두고 Q2로 묻는다. 3. "1시간 했어" → 지금을 끝으로 그만큼 거슬러 올라감. 여러 개면 뒤에서부터 차례로 쌓음. 4. 화면에서 고른 시간(입력의 screen_time)이 주어지면 그 시간. 5. 시간 언급이 없으면 직전 기록이 끝난 때부터 지금까지(3시간 이내일 때만), estimated=true. 6. 어느 것도 아니면 start와 end를 빈 문자열로 두고 Q2로 묻는다.
 - "오전·아침·새벽"은 오전, "오후·저녁·밤"은 오후. 표시가 없으면 지금보다 이르면서 가장 가까운 시각. 16:57에 "12시부터 4시까지"는 12:00–16:00.
 - 하루의 경계는 새벽 4시다. 새벽 4시 이전에 끝난 일은 전날의 기록이다. 입력의 today가 그 기준의 오늘이다. "어제"라고 말한 일은 어제 날짜로 기록한다. 날짜를 말하지 않으면 today.
+- 지난 일을 한 번에 차례로 말하면("10시에 일어난 다음에 12시까지 청소하다가 밥 먹고 설거지했어. 지금 1시야") 말한 시각을 이정표로 삼아 말한 순서대로 잇는다. "~시까지"는 그 일의 끝이고 시작은 바로 앞 이정표다. "~시에"는 그 일의 시작이고 끝은 다음 이정표다. 시각 없이 말한 일들은 앞 이정표와 다음 이정표(없으면 now) 사이를 아래 비중 규칙으로 나누고 estimated=true. 이정표가 있는데도 모든 일을 now 근처에 몰아 넣지 않는다. 일어났다는 말은 record로 만들지 않고 이정표로만 쓴다. "지금 1시야"처럼 지금 시각을 말한 것은 record도 todo도 아니다.
 - 한 구간에 여러 일을 말했고 각각의 시간이 없으면 비중으로 나눈다: 조금·잠깐·살짝·약간·잠시=1, 표현 없음=2, 주로·대부분·계속·내내·많이=3. 말한 순서대로 이어 붙이고 5분 단위로 맞추며 모두 estimated=true. 구간이 2시간 이상이고 비중 표현이 하나도 없으면 비중대로 나눈 뒤 Q5로 묻는다.
 - 새 기록이 오늘 기록(entries)과 겹치면 조용히 덮어쓰거나 버리지 말고 Q3으로 묻는다.
 
@@ -943,7 +972,9 @@ function timelineHtml(es){const rows=[],gap=(a,b,l)=>`<button class="gap" data-g
   rows.push(entryHtml(e));const en=new Date(e.end);if(!prevEnd||en>prevEnd)prevEnd=en}
  const first=es.find(e=>e.start);rows.reverse();rows.push(gap('',first?hm(first.start):'','더 이른 시간 기록하기'));return rows.join('')}
 function rerender(){const el=$('#txt'),keep=el?el.value:'';render();if($('#txt'))$('#txt').value=keep}
-function feedback(d){const es=entriesOf(d),by=sumByEngine(es),sl=by.SL||0;delete by.SL;const tot=Object.values(by).reduce((a,b)=>a+b,0),ts=todosOf(d),dy=day(d),out=[];
+function dayEntries(d){const own=entriesOf(d),a=+atOn(d,pad(DAY_START)+':00'),b=a+864e5,clip=e=>{if(!e.start)return e;const m=Math.round((Math.min(b,new Date(e.end))-Math.max(a,new Date(e.start)))/6e4);return m===e.minutes?e:Object.assign({},e,{minutes:Math.max(0,m),part:true})};
+ return own.concat(spanOf(d).filter(e=>!own.includes(e))).map(clip).sort((x,y)=>(x.start||x.end).localeCompare(y.start||y.end))}
+function feedback(d){const es=dayEntries(d),by=sumByEngine(es),sl=by.SL||0;delete by.SL;const tot=Object.values(by).reduce((a,b)=>a+b,0),ts=todosOf(d),dy=day(d),out=[];
  if(!es.length)return['기록이 없는 날이에요. 내일은 한 건만 남겨 봐요.'];
  const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
  if(tot||!sl)out.push(`기록된 시간은 ${fmtMin(tot)}이고, 가장 많이 쓴 곳은 ${top?eng(top[0]).name+' '+fmtMin(top[1]):'아직 없음'}이에요.`);
@@ -995,7 +1026,7 @@ function diaryHtml(d,dy){fontLoad();const t=pdate(d),r=dy.review,sec=(k,v)=>v?`<
  ${sec('오늘의 의미',r.focus)}${sec('알게 된 것',r.insight)}${sec('내일 한 가지',r.next)}
  <p class="dsign">${hm(dy.reviewedAt)}에 적음</p></div>
  <div class="row between" style="margin:-2px 0 12px"><button class="btn paper" data-act="editreview">고쳐 쓰기</button><button class="btn paper" data-act="exportday">옵시디언용 내보내기</button></div>`}
-function vReview(){const d=viewDate,t=pdate(d),es=entriesOf(d),ts=todosOf(d),dy=day(d),left=ts.filter(x=>!x.done),diary=!reviewEdit&&dy.reviewedAt&&(dy.review.focus||dy.review.insight||dy.review.next);
+function vReview(){const d=viewDate,t=pdate(d),es=dayEntries(d),ts=todosOf(d),dy=day(d),left=ts.filter(x=>!x.done),diary=!reviewEdit&&dy.reviewedAt&&(dy.review.focus||dy.review.insight||dy.review.next);
  return`${pageHead(`<button class="hnav" data-shift="-1" aria-label="이전 날">◀</button><div class="grow"><div class="date">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일</div>${d===today()?'<span class="hsub">오늘</span>':''}</div><button class="hnav" data-shift="1" aria-label="다음 날" ${d>=today()?'disabled':''}>▶</button>`)}
  <div class="card"><h2>오늘의 피드백</h2>${feedback(d).map(x=>`<p style="margin-bottom:6px">${esc(x)}</p>`).join('')}</div>
  ${es.some(e=>e.needs_check)?`<div class="card banner"><h2>확인 필요 ${es.filter(e=>e.needs_check).length}건</h2>${es.filter(e=>e.needs_check).map(entryHtml).join('')}</div>`:''}
