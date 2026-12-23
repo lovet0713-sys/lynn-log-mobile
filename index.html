@@ -342,7 +342,7 @@ input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padd
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.34.2';
+const APP_VERSION='0.34.3';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -860,7 +860,7 @@ function vThink(){const t=think();thinkPrune();const bs=t.bundles,openId=thinkOp
  ${bs.map(b=>bundleHtml(b,b.id===openId)).join('')}${wordCloud()}${bs.length||Object.keys(t.words).length?'':'<div class="card"><p class="muted empty">아직 꺼내 놓은 생각이 없어요.</p></div>'}`}
 
 /* ---------- 음성 ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false,micReady=false,micReadyT,micStop=false,micBase='',micFinal='',micLive='',silT;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false,micReady=false,micReadyT,micStop=false,micBase='',micFinal='',micLive='',micPrevFin='',silT;
 const SILENCE_MS=4000; // 말이 끊긴 뒤 이만큼 더 기다린다
 /* 듣는 동안 화면이 꺼지지 않게 (Screen Wake Lock). 거절되면 조용히 넘어간다 */
 let wl=null,wlBusy=false;
@@ -877,15 +877,18 @@ function micShow(){const el=$('#txt');if(!el)return;el.value=[micBase,micFinal,m
 function startRec(silent){rec=new SR();rec.lang='ko-KR';rec.interimResults=true;rec.continuous=true;rec.onaudiostart=micOn;
  rec.onresult=ev=>{micOn();let fin='',inter='';
   for(const r of ev.results){const t=r[0].transcript.trim();if(!r.isFinal)inter+=' '+t;else fin=fin&&t.startsWith(fin)?t:(fin?fin+' '+t:t)} // 안드로이드는 누적된 문장을 다시 보내기도 한다
-  micLive=(fin+inter).trim();micShow();armSilence(SILENCE_MS)};
- rec.onend=()=>{micFinal=[micFinal,micLive].filter(Boolean).join(' ');micLive='';
+  const cur=(fin+inter).trim();
+  /* 안드로이드는 말이 잠깐 끊기면 받아쓴 글을 버리고 처음부터 다시 보내기도 한다. 그러면 앞에 한 말이 사라지므로, 글이 이어지지 않고 새로 시작됐으면 앞의 글을 먼저 붙잡아 둔다 */
+  if(micLive&&cur.slice(0,6)!==micLive.slice(0,6)&&(micPrevFin?!fin.startsWith(micPrevFin):micLive.length>=10&&cur.length<micLive.length*.5))micFinal=[micFinal,micLive].filter(Boolean).join(' ');
+  micPrevFin=fin;micLive=cur;micShow();armSilence(SILENCE_MS)};
+ rec.onend=()=>{micFinal=[micFinal,micLive].filter(Boolean).join(' ');micLive='';micPrevFin='';
   if(!micStop){try{startRec(silent);return}catch(e){}}
   listening=false;clearTimeout(silT);micUI()};
  rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'||ev.error==='audio-capture'){micStop=true;if(!silent)toast('마이크 권한을 허용해 주세요.')}};
  rec.start()}
 function toggleMic(silent){if(!SR){if(!silent)toast('이 브라우저는 음성 인식을 지원하지 않아요. 키보드의 마이크를 써 주세요.');return}
  if(listening){micStop=true;try{rec.stop()}catch(e){}return}
- micStop=false;micBase=$('#txt').value.trim();micFinal='';micLive='';listening=true;micReady=false;clearTimeout(micReadyT);micReadyT=setTimeout(micOn,2500);micUI();armSilence(SILENCE_MS+6000);
+ micStop=false;micBase=$('#txt').value.trim();micFinal='';micLive='';micPrevFin='';listening=true;micReady=false;clearTimeout(micReadyT);micReadyT=setTimeout(micOn,2500);micUI();armSilence(SILENCE_MS+6000);
  try{startRec(silent)}catch(e){listening=false;clearTimeout(silT);micUI()}}
 function autoPick(){if(picked)return;const c=classify($('#txt').value);document.querySelectorAll('#engchips .chip').forEach(b=>b.classList.toggle('on',b.dataset.e===c))}
 
