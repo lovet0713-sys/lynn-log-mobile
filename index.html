@@ -81,6 +81,16 @@ label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
 #toast.show{opacity:1}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stat b{display:block;font-size:20px}
+.fbstats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.fbs{background:var(--soft);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.fbl,.fbsub{font-size:12px;color:var(--muted)}
+.fbn{font-size:20px;line-height:1.3;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fbn small{font-size:13px;font-weight:400;color:var(--muted)}
+.fbdot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+.fbbar{display:flex;gap:2px;height:12px;margin:2px 0 8px}
+.fbbar i{background:var(--c);border-radius:4px;min-width:4px}
+.fbleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-bottom:10px}
+.fbleg span{display:inline-flex;align-items:center;gap:5px}
 .erow{display:grid;grid-template-columns:72px 1fr 84px;gap:8px;align-items:center;font-size:13px;margin:7px 0}
 .edrop{width:100%;text-align:left;background:none;color:inherit;padding:6px 0;margin:2px 0;grid-template-columns:72px 1fr 104px}.edrop>span:last-child{text-align:right}
 .epanel{border-radius:16px;padding:10px 12px 4px;margin:2px 0 10px;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--c) 22%,transparent),transparent 70%),color-mix(in srgb,var(--c) 7%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
@@ -342,7 +352,7 @@ input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padd
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.34.4';
+const APP_VERSION='0.35.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -548,7 +558,7 @@ function wakeCheck(text,now){if(!WAKE.test(text)||/못\s*일어/.test(text))retu
 const sleepName=(s,e)=>(e-s)/36e5<3&&e.getHours()>=12&&e.getHours()<21?'낮잠':'수면';
 const WAKE_LONG=10*36e5; // 마지막 기록에서 이보다 오래 지났으면 그 사이가 다 잠일 리 없다. 잠든 시각을 채워 두지 않고 묻는다
 function openWake(){const w=wake,l=w.last,d=$('#dlg'),ls=l&&new Date(l.end),yd=l&&l.date<today(),long=l&&w.end-ls>WAKE_LONG;
- d.innerHTML=`<h2>잘 잤어요?</h2>${l?`<p>${yd?'어제 ':''}마지막 기록은 <b>${hm(l.end)}</b>에 끝난 "<b>${esc(l.text)}</b>"예요.</p><p class="muted" style="margin-top:6px">${long?`그때부터 일어날 때까지 ${fmtMin(Math.round((w.end-ls)/6e4))}이라 전부 잠은 아니었을 거예요. <b>몇 시쯤 잠들었나요?</b> 그 사이에 한 일도 따로 적을 수 있어요.`:'그 뒤에 한 일이 더 있었다면 잠든 시각을 고쳐 주세요. 그 사이에 한 일을 따로 적을 수 있어요.'}</p>`:`<p>지난밤 기록이 없어요. 몇 시쯤 잠들었나요?</p><p class="muted" style="margin-top:6px">모르면 "수면 기록 안 함"을 눌러요.</p>`}
+ d.innerHTML=`<h2>잘 잤어요?</h2>${l?`<p>${yd?'어제 ':''}마지막 기록은 <b>${hm(l.end)}</b>에 끝난 "<b>${esc(l.text)}</b>"예요.</p><p class="muted" style="margin-top:6px">${long?`그때부터 일어날 때까지 ${fmtMin(Math.round((w.end-ls)/6e4))}이라 전부 잠은 아니었을 거예요. <b>몇 시쯤 잠들었나요?</b> 그 사이에 한 일은 오늘 것을 정리한 뒤에 물어볼게요.`:'그 뒤에 한 일이 더 있었다면 잠든 시각을 고쳐 주세요. 그 사이에 한 일을 따로 적을 수 있어요.'}</p>`:`<p>지난밤 기록이 없어요. 몇 시쯤 잠들었나요?</p><p class="muted" style="margin-top:6px">모르면 "수면 기록 안 함"을 눌러요.</p>`}
  <div class="row" style="margin-top:8px"><div class="grow"><label for="wks">잠든 시각</label><input type="time" id="wks" value="${l&&!long?hm(ls):''}"></div><div class="grow"><label for="wke">일어난 시각</label><input type="time" id="wke" value="${hm(w.end)}"></div></div>
  <div id="wkmid" hidden><label for="wkt" id="wkml"></label><textarea id="wkt" rows="2" placeholder="예: 유튜브 보다가 씻고 잤어. 비워 두면 빈 시간으로 남아요."></textarea></div>
  <p class="muted" id="wkq" style="margin-top:8px"></p>
@@ -557,13 +567,24 @@ function openWake(){const w=wake,l=w.last,d=$('#dlg'),ls=l&&new Date(l.end),yd=l
 function wakeTimes(){const w=wake,a=$('#wks').value,b=$('#wke').value;if(!w||!a||!b)return null;
  const near=(v,ref)=>{const[h,m]=v.split(':').map(Number),d=new Date(ref);d.setHours(h,m,0,0);if(d>ref)d.setDate(d.getDate()-1);return d}; // 기준보다 이르면서 가장 가까운 그 시각
  const e=near(b,new Date(Date.now()+6e4)),ls=w.last&&new Date(w.last.end);let s=near(a,new Date(e-6e4));if(ls&&a===hm(ls)&&Math.abs(s-ls)<6e4)s=ls;return{s,e,ls}}
-const wakeGapOf=t=>t&&t.ls&&t.s-t.ls>=10*6e4&&t.s-t.ls<20*36e5; // 마지막 기록과 잠든 시각 사이가 10분 넘게 비면 그 사이에 한 일을 묻는다
+const wakeGapOf=t=>t&&t.ls&&t.s-t.ls>=10*6e4&&t.s-t.ls<20*36e5&&t.e-t.ls<=WAKE_LONG; // 마지막 기록과 잠든 시각 사이가 10분 넘게 비면 그 사이에 한 일을 묻는다
 function wakeUpd(){const q=$('#wkq'),mid=$('#wkmid');if(!wake||!q)return;const t=wakeTimes(),gap=wakeGapOf(t);
  mid.hidden=!gap;if(gap)$('#wkml').textContent=`${hm(t.ls)}–${hm(t.s)}에는 무엇을 했나요?`;
  q.textContent=!t?'':(t.e-t.s)/36e5>20?'잠든 시각을 다시 확인해 주세요.':`${hm(t.s)}부터 ${hm(t.e)}까지를 ${sleepName(t.s,t.e)}(${+t.s===+(t.ls||0)?'약 ':''}${fmtMin(Math.round((t.e-t.s)/6e4))})으로 남겨요.`}
 /* mid: 마지막 기록과 잠든 시각 사이에 한 일 {start,end,text}. 수면을 남긴 뒤 그 구간의 기록으로 평소처럼 정리한다 */
-let wakeGap=null,wakeRest='',wakeFrom=null;
-async function wakeFinish(s,e,est,mid){const w=wake;wake=null;if(!w)return;let msg='';
+let wakeGap=null,wakeRest='',wakeFrom=null,wakeRecap=false;
+/* 그 날 표에서 한 시간 넘게 빈 구간들 (분, 새벽 4시 기준) */
+function dayGaps(d){const bl=spanOf(d).map(e=>[Math.max(0,offMin(e.start,d)),Math.min(1440,offMin(e.end,d))]).filter(b=>b[1]>b[0]).sort((a,b)=>a[0]-b[0]),gaps=[];let cur=0;
+ for(const[a,b]of bl){if(a-cur>=60)gaps.push([cur,a]);cur=Math.max(cur,b)}if(1440-cur>=60)gaps.push([cur,1440]);return gaps}
+/* 일어났다는 말을 다 정리한 뒤: 어제가 많이 비어 있으면 복기할지 한 번 묻는다. 고르는 것은 Lynn이다 */
+function askRecap(){if(!wakeRecap)return;wakeRecap=false;const yd=addDays(today(),-1),dy=day(yd);if(dy.recapAsked||$('#dlg').open)return;
+ const gaps=dayGaps(yd),empty=gaps.reduce((a,g)=>a+g[1]-g[0],0);if(empty<240)return;dy.recapAsked=true;save();
+ const t=pdate(yd),n=spanOf(yd).length,big=gaps.slice().sort((a,b)=>(b[1]-b[0])-(a[1]-a[0])).slice(0,3).sort((a,b)=>a[0]-b[0]),d=$('#dlg');
+ d.innerHTML=`<h2>어제 일정을 복기할까요?</h2><p>어제(${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일)는 기록이 ${n?n+'건 있고':'없고'}, 비어 있는 시간이 <b>${fmtMin(empty)}</b>쯤이에요.</p>
+ <p class="muted" style="margin-top:6px">비어 있는 때: ${big.map(g=>mm2hm(g[0])+'–'+mm2hm(g[1])).join(', ')}</p>
+ <p class="muted" style="margin-top:6px">기억나는 대로 말하면 어제 날짜로 정리해요. 시각을 몰라도 괜찮고, 안 해도 괜찮아요.</p>
+ <div class="row" style="margin-top:14px"><button class="btn plain" data-act="closedlg">괜찮아요</button><span class="grow"></span><button class="btn" data-act="recapyes">어제 기록 쓰기</button></div>`;d.showModal()}
+async function wakeFinish(s,e,est,mid){const w=wake;wake=null;if(!w)return;let msg='';wakeRecap=true;
  if(s){const en=makeEntry(sleepName(s,e),'SL',s,e,est);en.photos=[];en.raw=w.text;S.entries.push(en);msg=`${en.text} ${est?'약 ':''}${fmtMin(en.minutes)}을 남겼어요.`}
  const cls=splitClauses(w.text),rest=cls.filter(c=>!WAKE.test(c)).join('. ');
  for(const h of habitRule(cls.filter(c=>WAKE.test(c)).join(' ')||w.text))if(h.type==='hcheck'){setHabit(h.habit.id,today(),true);msg+=` 습관 "${h.habit.name}" 체크.`}
@@ -571,7 +592,7 @@ async function wakeFinish(s,e,est,mid){const w=wake;wake=null;if(!w)return;let m
  if(rest.length>1)wakeFrom={text:rest,at:e||w.end};
  if(mid){wakeRest=rest.length>1?rest:'';wakeGap={start:mid.start,end:mid.end};render();$('#txt').value=mid.text;if(msg)toast(msg);return submit()} // 잠들기 전에 한 일을 그 구간의 기록으로 정리한다
  if(rest.length>1){render();$('#txt').value=rest;if(msg)toast(msg);return submit()} // 함께 말한 다른 일은 평소대로 정리한다
- resetComposer();toast(msg||'수면은 남기지 않았어요.')}
+ resetComposer();toast(msg||'수면은 남기지 않았어요.');askRecap()}
 function wakeSave(){const t=wakeTimes();if(!t)return toast('잠든 시각을 넣어 주세요. 모르면 "수면 기록 안 함"을 눌러요.');if((t.e-t.s)/36e5>20)return toast('잠든 시각을 다시 확인해 주세요.');
  const txt=wakeGapOf(t)?$('#wkt').value.trim():'';wakeFinish(t.s,t.e,!!t.ls&&+t.s===+t.ls,txt?{start:t.ls,end:t.s,text:txt}:null)}
 /* ---------- AI 정리 (Lynn Log Protocol 3~6장, 8~9장) ---------- */
@@ -723,7 +744,8 @@ async function commit(){const d=draft;draft=null;let nr=0,nt=0,nc=0,nn=0,nh=0,nk
  if(d.usesOngoing)S.ongoing=null;
  await save();if($('#dlg').open)$('#dlg').close();resetComposer();
  toast([nr&&`${d.back?(d.back===addDays(today(),-1)?'어제 ':(pdate(d.back).getMonth()+1)+'/'+pdate(d.back).getDate()+' '):''}기록 ${nr}건`,nt&&`할 일 ${nt}개 추가`,nc&&`할 일 ${nc}개 완료`,nn&&`메모 ${nn}건`,nh&&`습관 ${nh}개 추가`,nk&&`습관 ${nk}개 체크`,ng&&`생각 ${ng}개(생각 탭에 담음)`].filter(Boolean).join(', ')+' 저장했어요.'+(fbNote?' '+fbNote:''));fbNote='';
- if(wakeRest){const r=wakeRest;wakeRest='';$('#txt').value=r;return submit()}} // 일어났다는 말과 함께 한 다른 말을 이어서 정리한다
+ if(wakeRest){const r=wakeRest;wakeRest='';$('#txt').value=r;return submit()} // 일어났다는 말과 함께 한 다른 말을 이어서 정리한다
+ askRecap()}
 function finishOngoing(){$('#txt').value='끝';submit()}
 function resetComposer(){manual=null;recDate=null;sel=null;picked=null;usedVoice=false;pendingPhotos=[];render()}
 /* ---------- 습관 (해빗 트래커) ---------- */
@@ -982,6 +1004,15 @@ function timelineHtml(es){const rows=[],gap=(a,b,l)=>`<button class="gap" data-g
   rows.push(entryHtml(e));const en=new Date(e.end);if(!prevEnd||en>prevEnd)prevEnd=en}
  const first=es.find(e=>e.start);rows.reverse();rows.push(gap('',first?hm(first.start):'','더 이른 시간 기록하기'));return rows.join('')}
 function rerender(){const el=$('#txt'),keep=el?el.value:'';render();if($('#txt'))$('#txt').value=keep}
+/* 회고의 피드백 카드: 총 기록 시간·가장 많이 쓴 곳·수면·할 일을 큰 숫자로, 엔진 비율을 한 줄 막대로 보여 준다. 글 피드백은 그 아래 */
+function fbHtml(d){const es=dayEntries(d);if(!es.length)return'<p>기록이 없는 날이에요. 내일은 한 건만 남겨 봐요.</p>';
+ const by=sumByEngine(es),sl=by.SL||0;delete by.SL;const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]),tot=rows.reduce((a,r)=>a+r[1],0),top=rows[0],g=top&&eng(top[0]),ts=todosOf(d),done=ts.filter(x=>x.done).length;
+ const tile=(l,n,s)=>`<div class="fbs"><span class="fbl">${l}</span><b class="fbn">${n}</b>${s?`<span class="fbsub">${s}</span>`:''}</div>`,pc=v=>Math.round(v/tot*100);
+ const notes=feedback(d).filter(x=>!/^(기록된 시간은|수면은|할 일 \d+개 중)/.test(x));
+ return`<div class="fbstats">${tile('기록된 시간',tot?fmtMin(tot):'없음',sl?'수면 빼고':'')}${tile('가장 많이 쓴 곳',top?`<i class="fbdot" style="--c:${g.color}"></i>${esc(g.name)}`:'아직 없음',top?`${fmtMin(top[1])} · ${pc(top[1])}%`:'')}${sl?tile('수면',fmtMin(sl),''):''}${ts.length?tile('할 일',`${done}<small>/ ${ts.length}개</small>`,'끝냄'):''}</div>
+ ${rows.length>1?`<div class="fbbar" role="img" aria-label="엔진별 비율: ${rows.map(r=>esc(eng(r[0]).name)+' '+fmtMin(r[1])).join(', ')}">${rows.map(r=>`<i style="--c:${eng(r[0]).color};flex:${r[1]}" title="${esc(eng(r[0]).name)} ${fmtMin(r[1])} (${pc(r[1])}%)"></i>`).join('')}</div>
+ <div class="fbleg">${rows.map(r=>`<span><i class="fbdot" style="--c:${eng(r[0]).color}"></i>${r[0]} ${esc(eng(r[0]).name)} ${fmtMin(r[1])}</span>`).join('')}</div>`:''}
+ ${notes.map(x=>`<p style="margin-bottom:6px">${esc(x)}</p>`).join('')}`}
 function dayEntries(d){const own=entriesOf(d),a=+atOn(d,pad(DAY_START)+':00'),b=a+864e5,clip=e=>{if(!e.start)return e;const m=Math.round((Math.min(b,new Date(e.end))-Math.max(a,new Date(e.start)))/6e4);return m===e.minutes?e:Object.assign({},e,{minutes:Math.max(0,m),part:true})};
  return own.concat(spanOf(d).filter(e=>!own.includes(e))).map(clip).sort((x,y)=>(x.start||x.end).localeCompare(y.start||y.end))}
 function feedback(d){const es=dayEntries(d),by=sumByEngine(es),sl=by.SL||0;delete by.SL;const tot=Object.values(by).reduce((a,b)=>a+b,0),ts=todosOf(d),dy=day(d),out=[];
@@ -1038,7 +1069,7 @@ function diaryHtml(d,dy){fontLoad();const t=pdate(d),r=dy.review,sec=(k,v)=>v?`<
  <div class="row between" style="margin:-2px 0 12px"><button class="btn paper" data-act="editreview">고쳐 쓰기</button><button class="btn paper" data-act="exportday">옵시디언용 내보내기</button></div>`}
 function vReview(){const d=viewDate,t=pdate(d),es=dayEntries(d),ts=todosOf(d),dy=day(d),left=ts.filter(x=>!x.done),diary=!reviewEdit&&dy.reviewedAt&&(dy.review.focus||dy.review.insight||dy.review.next);
  return`${pageHead(`<button class="hnav" data-shift="-1" aria-label="이전 날">◀</button><div class="grow"><div class="date">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일</div>${d===today()?'<span class="hsub">오늘</span>':''}</div><button class="hnav" data-shift="1" aria-label="다음 날" ${d>=today()?'disabled':''}>▶</button>`)}
- <div class="card"><h2>오늘의 피드백</h2>${feedback(d).map(x=>`<p style="margin-bottom:6px">${esc(x)}</p>`).join('')}</div>
+ <div class="card"><h2>오늘의 피드백</h2>${fbHtml(d)}</div>
  ${es.some(e=>e.needs_check)?`<div class="card banner"><h2>확인 필요 ${es.filter(e=>e.needs_check).length}건</h2>${es.filter(e=>e.needs_check).map(entryHtml).join('')}</div>`:''}
  <div class="card"><h2>엔진별 시간</h2>${engineDrop(es)}</div>
  ${left.length?`<div class="card"><h2>끝내지 못한 일 ${left.length}개</h2>${left.map(x=>`<p>· ${esc(x.text)}</p>`).join('')}<button class="btn ghost" data-act="carry" style="margin-top:10px">내일로 넘기기</button></div>`:''}
@@ -1319,7 +1350,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  if(D.dact)draftAct(D);
  else if(D.act==='undo'){const f=undoFn;undoFn=null;$('#toast').classList.remove('show','act');if(f)f()}
  else if(D.act==='manual'){manual=manual?null:{s:'',e:''};rerender()}
- else if(D.act==='yday'){recDate=addDays(today(),-1);manual={s:'',e:''};rerender();scrollTo(0,0);if(!listening)toggleMic(true)}
+ else if(D.act==='yday'||D.act==='recapyes'){if($('#dlg').open)$('#dlg').close();recDate=addDays(today(),-1);manual={s:'',e:''};rerender();scrollTo(0,0);if(!listening)toggleMic(true)}
  else if(D.act==='ydayoff'){recDate=null;manual=null;rerender()}
  else if(D.act==='foldtodo'){S.settings.todoFold=S.settings.todoFold===false;save();rerender()}
  else if(D.act==='wakesave')wakeSave();
