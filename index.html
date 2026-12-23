@@ -342,7 +342,7 @@ input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padd
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.34.3';
+const APP_VERSION='0.34.4';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -546,12 +546,13 @@ function wakeCheck(text,now){if(!WAKE.test(text)||/못\s*일어/.test(text))retu
  if(last){const gap=(end-new Date(last.end))/36e5;if(gap<2)return null;if(gap>20)last=null} // 두 시간 안에 기록이 있으면 자다 깬 것이 아니다. 너무 오래된 기록은 지난밤 것이 아니다
  return{text,end,last}}
 const sleepName=(s,e)=>(e-s)/36e5<3&&e.getHours()>=12&&e.getHours()<21?'낮잠':'수면';
-function openWake(){const w=wake,l=w.last,d=$('#dlg'),ls=l&&new Date(l.end),yd=l&&l.date<today();
- d.innerHTML=`<h2>잘 잤어요?</h2>${l?`<p>${yd?'어제 ':''}마지막 기록은 <b>${hm(l.end)}</b>에 끝난 "<b>${esc(l.text)}</b>"예요.</p><p class="muted" style="margin-top:6px">그 뒤에 한 일이 더 있었다면 잠든 시각을 고쳐 주세요. 그 사이에 한 일을 따로 적을 수 있어요.</p>`:`<p>지난밤 기록이 없어요. 몇 시쯤 잠들었나요?</p><p class="muted" style="margin-top:6px">모르면 "수면 기록 안 함"을 눌러요.</p>`}
- <div class="row" style="margin-top:8px"><div class="grow"><label for="wks">잠든 시각</label><input type="time" id="wks" value="${l?hm(ls):''}"></div><div class="grow"><label for="wke">일어난 시각</label><input type="time" id="wke" value="${hm(w.end)}"></div></div>
+const WAKE_LONG=10*36e5; // 마지막 기록에서 이보다 오래 지났으면 그 사이가 다 잠일 리 없다. 잠든 시각을 채워 두지 않고 묻는다
+function openWake(){const w=wake,l=w.last,d=$('#dlg'),ls=l&&new Date(l.end),yd=l&&l.date<today(),long=l&&w.end-ls>WAKE_LONG;
+ d.innerHTML=`<h2>잘 잤어요?</h2>${l?`<p>${yd?'어제 ':''}마지막 기록은 <b>${hm(l.end)}</b>에 끝난 "<b>${esc(l.text)}</b>"예요.</p><p class="muted" style="margin-top:6px">${long?`그때부터 일어날 때까지 ${fmtMin(Math.round((w.end-ls)/6e4))}이라 전부 잠은 아니었을 거예요. <b>몇 시쯤 잠들었나요?</b> 그 사이에 한 일도 따로 적을 수 있어요.`:'그 뒤에 한 일이 더 있었다면 잠든 시각을 고쳐 주세요. 그 사이에 한 일을 따로 적을 수 있어요.'}</p>`:`<p>지난밤 기록이 없어요. 몇 시쯤 잠들었나요?</p><p class="muted" style="margin-top:6px">모르면 "수면 기록 안 함"을 눌러요.</p>`}
+ <div class="row" style="margin-top:8px"><div class="grow"><label for="wks">잠든 시각</label><input type="time" id="wks" value="${l&&!long?hm(ls):''}"></div><div class="grow"><label for="wke">일어난 시각</label><input type="time" id="wke" value="${hm(w.end)}"></div></div>
  <div id="wkmid" hidden><label for="wkt" id="wkml"></label><textarea id="wkt" rows="2" placeholder="예: 유튜브 보다가 씻고 잤어. 비워 두면 빈 시간으로 남아요."></textarea></div>
  <p class="muted" id="wkq" style="margin-top:8px"></p>
- <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn plain" data-act="wakeskip">수면 기록 안 함</button><span class="grow"></span><button class="btn" data-act="wakesave">저장</button></div>`;if(!d.open)d.showModal();wakeUpd()}
+ <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn plain" data-act="wakeskip">수면 기록 안 함</button><span class="grow"></span><button class="btn" data-act="wakesave">저장</button></div>`;if(!d.open)d.showModal();wakeUpd();if(long)$('#wks').focus()}
 /* 팝업에 적힌 두 시각을 날짜가 붙은 시각으로 바꾼다. 잠든 시각을 고치지 않았으면 마지막 기록이 끝난 바로 그때다 */
 function wakeTimes(){const w=wake,a=$('#wks').value,b=$('#wke').value;if(!w||!a||!b)return null;
  const near=(v,ref)=>{const[h,m]=v.split(':').map(Number),d=new Date(ref);d.setHours(h,m,0,0);if(d>ref)d.setDate(d.getDate()-1);return d}; // 기준보다 이르면서 가장 가까운 그 시각
@@ -571,7 +572,7 @@ async function wakeFinish(s,e,est,mid){const w=wake;wake=null;if(!w)return;let m
  if(mid){wakeRest=rest.length>1?rest:'';wakeGap={start:mid.start,end:mid.end};render();$('#txt').value=mid.text;if(msg)toast(msg);return submit()} // 잠들기 전에 한 일을 그 구간의 기록으로 정리한다
  if(rest.length>1){render();$('#txt').value=rest;if(msg)toast(msg);return submit()} // 함께 말한 다른 일은 평소대로 정리한다
  resetComposer();toast(msg||'수면은 남기지 않았어요.')}
-function wakeSave(){const t=wakeTimes();if(!t)return toast('잠든 시각과 일어난 시각을 넣어 주세요.');if((t.e-t.s)/36e5>20)return toast('잠든 시각을 다시 확인해 주세요.');
+function wakeSave(){const t=wakeTimes();if(!t)return toast('잠든 시각을 넣어 주세요. 모르면 "수면 기록 안 함"을 눌러요.');if((t.e-t.s)/36e5>20)return toast('잠든 시각을 다시 확인해 주세요.');
  const txt=wakeGapOf(t)?$('#wkt').value.trim():'';wakeFinish(t.s,t.e,!!t.ls&&+t.s===+t.ls,txt?{start:t.ls,end:t.s,text:txt}:null)}
 /* ---------- AI 정리 (Lynn Log Protocol 3~6장, 8~9장) ---------- */
 let apiKey='',aiBusy=false,fbNote='';
@@ -595,7 +596,7 @@ ${engines().map(e=>e.id+' '+e.name+': '+({DE:'박사 연구와 학위. 논문 �
 1. "9시부터 10시 반까지" → 말한 시작과 끝. 2. "1시부터" → 말한 시각부터 지금까지. 2-1. "아까부터", "좀 전부터", "방금 전부터", "그때부터", "그 뒤로"처럼 시각 없이 앞을 가리키는 말 → 입력의 last_entry_end(직전 기록이 끝난 때)가 시작이다. "지금까지", "여태", "계속"은 끝이 now라는 뜻이다. 그래서 "아까부터 지금까지 계속 ○○ 했어"는 last_entry_end–now의 record 하나이고 estimated=false, 3시간 제한도 없다. last_entry_end가 ""이면 start·end를 ""로 두고 Q2로 묻는다. 3. "1시간 했어" → 지금을 끝으로 그만큼 거슬러 올라감. 여러 개면 뒤에서부터 차례로 쌓음. 4. 화면에서 고른 시간(입력의 screen_time)이 주어지면 그 시간. 5. 시간 언급이 없으면 직전 기록이 끝난 때부터 지금까지(3시간 이내일 때만), estimated=true. 6. 어느 것도 아니면 start와 end를 빈 문자열로 두고 Q2로 묻는다.
 - "오전·아침·새벽"은 오전, "오후·저녁·밤"은 오후. 표시가 없으면 지금보다 이르면서 가장 가까운 시각. 16:57에 "12시부터 4시까지"는 12:00–16:00.
 - 하루의 경계는 새벽 4시다. 새벽 4시 이전에 끝난 일은 전날의 기록이다. 입력의 today가 그 기준의 오늘이다. "어제"라고 말한 일은 어제 날짜로 기록한다. 날짜를 말하지 않으면 today.
-- 지난 일을 한 번에 차례로 말하면("10시에 일어난 다음에 12시까지 청소하다가 밥 먹고 설거지했어. 지금 1시야") 말한 시각을 이정표로 삼아 말한 순서대로 잇는다. "~시까지"는 그 일의 끝이고 시작은 바로 앞 이정표다. "~시에"는 그 일의 시작이고 끝은 다음 이정표다. "설거지를 했더니 1시 25분이었고"처럼 일을 마치고 본 시각도 그 일의 끝 이정표다. 식사와 바로 이어진 설거지·뒷정리는 식사 record 하나로 합친다. 시각 없이 말한 일들은 앞 이정표와 다음 이정표(없으면 now) 사이를 아래 비중 규칙으로 나누고 estimated=true. 이정표가 있는데도 모든 일을 now 근처에 몰아 넣지 않는다. "2시간 동안 ○○ 했어"처럼 길이만 말한 일이 이정표 뒤에 오면 그 이정표에서 시작해 그 길이만큼이다(now에서 거슬러 올라가지 않는다). "3시 반에 일어나서 … 5시 반에 다시 잠들었어 … 10시에 일어났고"처럼 새벽에 깼다가 다시 잔 것은 다시 잠든 때부터 다음에 일어난 때까지를 SL record로 둔다. 새벽 4시 이전의 시각도 Lynn이 "오늘"이라고 말하면 오늘 아침의 그 시각이며 오후로 바꾸지 않는다. 일어났다는 말은 record로 만들지 않고 이정표로만 쓴다. "지금 1시야"처럼 지금 시각을 말한 것은 record도 todo도 아니다.
+- 지난 일을 한 번에 차례로 말하면("10시에 일어난 다음에 12시까지 청소하다가 밥 먹고 설거지했어. 지금 1시야") 말한 시각을 이정표로 삼아 말한 순서대로 잇는다. "~시까지"는 그 일의 끝이고 시작은 바로 앞 이정표다. "~시에"는 그 일의 시작이고 끝은 다음 이정표다. "설거지를 했더니 1시 25분이었고"처럼 일을 마치고 본 시각도 그 일의 끝 이정표다. 식사와 바로 이어진 설거지·뒷정리는 식사 record 하나로 합친다. 시각 없이 말한 일들은 앞 이정표와 다음 이정표(없으면 now) 사이를 아래 비중 규칙으로 나누고 estimated=true. 이정표가 있는데도 모든 일을 now 근처에 몰아 넣지 않는다. "2시간 동안 ○○ 했어"처럼 길이만 말한 일이 이정표 뒤에 오면 그 이정표에서 시작해 그 길이만큼이다(now에서 거슬러 올라가지 않는다). "3시 반에 일어나서 … 5시 반에 다시 잠들었어 … 10시에 일어났고"처럼 새벽에 깼다가 다시 잔 것은 다시 잠든 때부터 다음에 일어난 때까지를 SL record로 둔다. 새벽 4시 이전의 시각도 Lynn이 "오늘"이라고 말하면 오늘 아침의 그 시각이며 오후로 바꾸지 않는다. 일어났다는 말은 record로 만들지 않고 이정표로만 쓴다. 일어났다는 말만으로 그 앞의 잠(마지막 기록부터 일어난 때까지)을 SL record로 만들지 않는다. 그 잠은 앱이 Lynn에게 따로 묻는다. "지금 1시야"처럼 지금 시각을 말한 것은 record도 todo도 아니다.
 - 한 구간에 여러 일을 말했고 각각의 시간이 없으면 비중으로 나눈다: 조금·잠깐·살짝·약간·잠시=1, 표현 없음=2, 주로·대부분·계속·내내·많이=3. 말한 순서대로 이어 붙이고 5분 단위로 맞추며 모두 estimated=true. 구간이 2시간 이상이고 비중 표현이 하나도 없으면 비중대로 나눈 뒤 Q5로 묻는다.
 - 새 기록이 오늘 기록(entries)과 겹치면 조용히 덮어쓰거나 버리지 말고 Q3으로 묻는다.
 
