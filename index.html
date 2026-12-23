@@ -342,7 +342,7 @@ input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padd
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.32.1';
+const APP_VERSION='0.33.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -372,12 +372,13 @@ const DEFAULT_ENGINES=[
  {id:'BE',name:'사업',desc:'LynnBiz·사업',color:'#C7609B',on:true,kw:['사업','비즈','고객','상품','마케팅','퍼펙트','플로우','영업']},
  {id:'SE',name:'시스템',desc:'AI·시스템 정비',color:'#7A6AD8',on:true,kw:['시스템','클로드','지피티','gpt','claude','옵시디언','자동화','온톨로지','볼트','앱','ai','린로그','설정']},
  {id:'LE',name:'생활',desc:'생활·행정·가계부',color:'#3F9C98',on:true,kw:['빨래','청소','장보기','가계부','행정','은행','요리','설거지','병원','이동','출근','서류','택배','정리']},
- {id:'RE',name:'회복',desc:'휴식·운동·식사',color:'#5FA85F',on:true,kw:['휴식','쉬었','쉼','쉬는','낮잠','잠','산책','운동','식사','밥','점심','저녁 먹','아침 먹','명상','샤워','커피','스트레칭']},
+ {id:'RE',name:'회복',desc:'휴식·운동·식사',color:'#5FA85F',on:true,kw:['휴식','쉬었','쉼','쉬는','산책','운동','식사','밥','점심','저녁 먹','아침 먹','명상','샤워','커피','스트레칭']},
+ {id:'SL',name:'수면',desc:'밤잠·낮잠',color:'#8490A6',on:true,kw:['수면','취침','밤잠','낮잠','늦잠','잤','잠들']},
  {id:'EE',name:'영어',desc:'영어·토익',color:'#D9734E',on:false,kw:['영어','토익','단어','리스닝','회화']}
 ];
 let S={entries:[],todos:[],notes:[],plans:[],days:{},ongoing:null,settings:{engines:DEFAULT_ENGINES,reviewTime:'22:30',autoVoice:true,ai:{on:true,model:'claude-opus-5-5'}}};
 const save=()=>kset('state',S).catch(()=>toast('저장에 실패했어요. 저장 공간을 확인해 주세요.'));
-const HANJI={DE:'#5A6FB8',TE:'#D4955A',BE:'#A56488',SE:'#7D66C6',LE:'#4E8E90',RE:'#5E9A78',EE:'#C56F7C'};
+const HANJI={DE:'#5A6FB8',TE:'#D4955A',BE:'#A56488',SE:'#7D66C6',LE:'#4E8E90',RE:'#5E9A78',SL:'#8490A6',EE:'#C56F7C'};
 const tint=e=>{if(HANJI[e.id]&&e.color!==HANJI[e.id])e.color=HANJI[e.id];return e};
 const engines=()=>S.settings.engines.filter(e=>e.on).map(tint);
 const eng=id=>{const e=S.settings.engines.find(e=>e.id===id);return e?tint(e):{id,name:id,color:'#999'}};
@@ -480,8 +481,9 @@ function fixTimes(dr){const m=dr.man,b=dr.back,recs=dr.items.filter(i=>i.type===
   if(s&&e>s){r.start=s;r.end=e;delete r.notime;delete r.mins}
   else{r.mins=r.start&&dur?Math.round((r.end-r.start)/6e4):0;r.start=null;r.end=atOn(b,'12:00');r.notime=true;r.est=false;r.gest=false}}} // 모르는 시각은 지어내지 않는다
 async function submit(){if(aiBusy)return;const text=$('#txt').value.trim();if(!text&&!pendingPhotos.length)return toast('내용을 말하거나 적어 주세요.');
- if(!recDate&&!manual&&!S.ongoing&&text){const w=wakeCheck(text,new Date());if(w){wake=w;return openWake()}}
- const back=recDate,now=back?atOn(back,'23:59'):new Date(),man=manualRange(now);if(man===false)return;const spoken=timeOf(normNum(text),now);
+ const gap=wakeGap;wakeGap=null; // 기상 팝업에서 넘어온 "잠들기 전에 한 일": 그 구간이 곧 기록 시간이다
+ if(!gap&&!recDate&&!manual&&!S.ongoing&&text){const w=wakeCheck(text,new Date());if(w){wake=w;return openWake()}}
+ const back=gap?(ldate(gap.end)!==today()?ldate(gap.end):null):recDate,now=gap?gap.end:back?atOn(back,'23:59'):new Date(),man=gap||manualRange(now);if(man===false)return;const spoken=timeOf(normNum(text),now);
  if(!back&&!man&&!spoken&&!S.ongoing&&text.length<=40&&/시작(할게요?|합니다|한다|해요?|함)?[.!]?\s*$/.test(text)){
   S.ongoing={start:now.toISOString(),engine:picked||classify(text)||'LE',text:text.replace(/\s*(을|를)?\s*시작\S*\s*$/,'').trim()||text};
   await save();resetComposer();toast('시간 측정을 시작했어요. 끝나면 "끝"이라고 말해 주세요.');return}
@@ -489,7 +491,7 @@ async function submit(){if(aiBusy)return;const text=$('#txt').value.trim();if(!t
   draft={items:[{type:'rec',text:S.ongoing.text,eng:picked||S.ongoing.engine,start:new Date(S.ongoing.start),end:now}],usesOngoing:true};return commit()}
  draft=null;fbNote='';
  if(text&&aiReady()&&(back||!S.ongoing)){setBusy(true);
-  try{draft=fromAI(await callAI(aiInput(text,now,man,null,back)),now,text,back)}
+  try{draft=fromAI(await callAI(aiInput(text,now,man,gap?{context:'잠들기 전에 한 일을 적은 것이다. 수면은 이미 따로 기록했으니 SL 기록을 만들지 않는다.'}:null,back)),now,text,back)}
   catch(e){fbNote=e.message==='key'?'API 키가 맞지 않아 규칙으로 정리했어요. 설정에서 키를 확인해 주세요.':'AI에 닿지 못해 기기 안의 규칙으로 정리했어요.'}
   setBusy(false)}
  if((!draft||!draft.items.length)&&text&&isQ(text))draft={items:[{type:'note',text,answer:''}],raw:text};
@@ -497,6 +499,7 @@ async function submit(){if(aiBusy)return;const text=$('#txt').value.trim();if(!t
  if(draft&&draft.items.length&&draft.items.every(i=>i.type==='thought'))return commit();
  if((!draft||!draft.items.length)&&text&&!pendingPhotos.length){const hr=habitRule(text);if(hr.length&&(hr[0].type==='habit'||text.length<=20))draft={items:hr,raw:text};else if(hr.length){draft=analyze(text,now,man);draft.raw=text;draft.items.push(...hr);draft.items.filter(i=>i.type==='rec').forEach(r=>r.eng=picked||r.eng||'LE')}}
  if(!draft||!draft.items.length){draft=analyze(text||'사진 기록',now,man);draft.raw=text;draft.items.filter(i=>i.type==='rec').forEach(r=>r.eng=picked||r.eng||'LE')}
+ if(gap)draft.items=draft.items.filter(i=>i.type!=='rec'||!/^(수면|취침|잠|잤어)$/.test(i.text.trim())).map(i=>{if(i.type==='rec'&&i.eng==='SL')i.eng=classify(i.text.replace(/잤|잠들/g,''))||'RE';return i}); // 수면은 이미 남겼다
  draft.man=man;draft.back=back;draft.said=saidClock(text);fixTimes(draft);
  const recs=draft.items.filter(i=>i.type==='rec');
  if(draft.items.length===1&&(recs.length===1&&!recs[0].check||draft.items[0].type==='hcheck')&&!(draft.questions||[]).length&&!(back&&!man&&draft.said&&recs.length))return commit(); // 어제 일을 말한 시각으로 옮길 때는 오전·오후를 눈으로 확인하고 저장한다
@@ -511,20 +514,31 @@ function wakeCheck(text,now){if(!WAKE.test(text)||/못\s*일어/.test(text))retu
  return{text,end,last}}
 const sleepName=(s,e)=>(e-s)/36e5<3&&e.getHours()>=12&&e.getHours()<21?'낮잠':'수면';
 function openWake(){const w=wake,l=w.last,d=$('#dlg'),ls=l&&new Date(l.end),yd=l&&l.date<today();
- d.innerHTML=`<h2>잘 잤어요?</h2>${l?`<p>${yd?'어제 ':''}마지막 기록은 <b>${hm(l.end)}</b>에 끝난 "<b>${esc(l.text)}</b>"예요. 맞나요?</p><p class="muted" id="wkq" style="margin-top:6px">맞으면 ${hm(ls)}부터 ${hm(w.end)}까지를 ${sleepName(ls,w.end)}(약 ${fmtMin(Math.round((w.end-ls)/6e4))})으로 남겨요.</p>`:`<p>지난밤 기록이 없어요. 몇 시쯤 잠들었나요?</p>`}
- <div id="wkfix" ${l?'hidden':''}><p class="muted" style="margin-top:8px">${l?'그 뒤에 한 일이 더 있었다면 잠든 시각을 고쳐 주세요. 빠진 일은 나중에 빈 시간을 눌러 채울 수 있어요.':'모르면 "수면 기록 안 함"을 눌러요.'}</p><div class="row"><div class="grow"><label for="wks">잠든 시각</label><input type="time" id="wks" value="${l?hm(ls):''}"></div><div class="grow"><label for="wke">일어난 시각</label><input type="time" id="wke" value="${hm(w.end)}"></div></div></div>
- <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn plain" data-act="wakeskip">수면 기록 안 함</button><span class="grow"></span>${l?'<button class="btn paper" data-act="wakeno" id="wkno">아니요</button><button class="btn" data-act="wakeyes" id="wkyes">맞아요</button>':''}<button class="btn" data-act="wakesave" id="wksave" ${l?'hidden':''}>저장</button></div>`;if(!d.open)d.showModal()}
-async function wakeFinish(s,e,est){const w=wake;wake=null;if(!w)return;let msg='';
- if(s){const en=makeEntry(sleepName(s,e),'RE',s,e,est);en.photos=[];en.raw=w.text;S.entries.push(en);msg=`${en.text} ${est?'약 ':''}${fmtMin(en.minutes)}을 남겼어요.`}
+ d.innerHTML=`<h2>잘 잤어요?</h2>${l?`<p>${yd?'어제 ':''}마지막 기록은 <b>${hm(l.end)}</b>에 끝난 "<b>${esc(l.text)}</b>"예요.</p><p class="muted" style="margin-top:6px">그 뒤에 한 일이 더 있었다면 잠든 시각을 고쳐 주세요. 그 사이에 한 일을 따로 적을 수 있어요.</p>`:`<p>지난밤 기록이 없어요. 몇 시쯤 잠들었나요?</p><p class="muted" style="margin-top:6px">모르면 "수면 기록 안 함"을 눌러요.</p>`}
+ <div class="row" style="margin-top:8px"><div class="grow"><label for="wks">잠든 시각</label><input type="time" id="wks" value="${l?hm(ls):''}"></div><div class="grow"><label for="wke">일어난 시각</label><input type="time" id="wke" value="${hm(w.end)}"></div></div>
+ <div id="wkmid" hidden><label for="wkt" id="wkml"></label><textarea id="wkt" rows="2" placeholder="예: 유튜브 보다가 씻고 잤어. 비워 두면 빈 시간으로 남아요."></textarea></div>
+ <p class="muted" id="wkq" style="margin-top:8px"></p>
+ <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn plain" data-act="wakeskip">수면 기록 안 함</button><span class="grow"></span><button class="btn" data-act="wakesave">저장</button></div>`;if(!d.open)d.showModal();wakeUpd()}
+/* 팝업에 적힌 두 시각을 날짜가 붙은 시각으로 바꾼다. 잠든 시각을 고치지 않았으면 마지막 기록이 끝난 바로 그때다 */
+function wakeTimes(){const w=wake,a=$('#wks').value,b=$('#wke').value;if(!w||!a||!b)return null;
+ const near=(v,ref)=>{const[h,m]=v.split(':').map(Number),d=new Date(ref);d.setHours(h,m,0,0);if(d>ref)d.setDate(d.getDate()-1);return d}; // 기준보다 이르면서 가장 가까운 그 시각
+ const e=near(b,new Date(Date.now()+6e4)),ls=w.last&&new Date(w.last.end);let s=near(a,new Date(e-6e4));if(ls&&a===hm(ls)&&Math.abs(s-ls)<6e4)s=ls;return{s,e,ls}}
+const wakeGapOf=t=>t&&t.ls&&t.s-t.ls>=10*6e4&&t.s-t.ls<20*36e5; // 마지막 기록과 잠든 시각 사이가 10분 넘게 비면 그 사이에 한 일을 묻는다
+function wakeUpd(){const q=$('#wkq'),mid=$('#wkmid');if(!wake||!q)return;const t=wakeTimes(),gap=wakeGapOf(t);
+ mid.hidden=!gap;if(gap)$('#wkml').textContent=`${hm(t.ls)}–${hm(t.s)}에는 무엇을 했나요?`;
+ q.textContent=!t?'':(t.e-t.s)/36e5>20?'잠든 시각을 다시 확인해 주세요.':`${hm(t.s)}부터 ${hm(t.e)}까지를 ${sleepName(t.s,t.e)}(${+t.s===+(t.ls||0)?'약 ':''}${fmtMin(Math.round((t.e-t.s)/6e4))})으로 남겨요.`}
+/* mid: 마지막 기록과 잠든 시각 사이에 한 일 {start,end,text}. 수면을 남긴 뒤 그 구간의 기록으로 평소처럼 정리한다 */
+let wakeGap=null,wakeRest='';
+async function wakeFinish(s,e,est,mid){const w=wake;wake=null;if(!w)return;let msg='';
+ if(s){const en=makeEntry(sleepName(s,e),'SL',s,e,est);en.photos=[];en.raw=w.text;S.entries.push(en);msg=`${en.text} ${est?'약 ':''}${fmtMin(en.minutes)}을 남겼어요.`}
  const cls=splitClauses(w.text),rest=cls.filter(c=>!WAKE.test(c)).join('. ');
  for(const h of habitRule(cls.filter(c=>WAKE.test(c)).join(' ')||w.text))if(h.type==='hcheck'){setHabit(h.habit.id,today(),true);msg+=` 습관 "${h.habit.name}" 체크.`}
  await save();if($('#dlg').open)$('#dlg').close();
+ if(mid){wakeRest=rest.length>1?rest:'';wakeGap={start:mid.start,end:mid.end};render();$('#txt').value=mid.text;if(msg)toast(msg);return submit()} // 잠들기 전에 한 일을 그 구간의 기록으로 정리한다
  if(rest.length>1){render();$('#txt').value=rest;if(msg)toast(msg);return submit()} // 함께 말한 다른 일은 평소대로 정리한다
  resetComposer();toast(msg||'수면은 남기지 않았어요.')}
-function wakeSave(){const w=wake,a=$('#wks').value,b=$('#wke').value;if(!a||!b)return toast('잠든 시각과 일어난 시각을 넣어 주세요.');
- const near=(v,ref)=>{const[h,m]=v.split(':').map(Number),d=new Date(ref);d.setHours(h,m,0,0);if(d>ref)d.setDate(d.getDate()-1);return d}; // 기준보다 이르면서 가장 가까운 그 시각
- const e=near(b,new Date(Date.now()+6e4)),s=near(a,new Date(e-6e4));if((e-s)/36e5>20)return toast('잠든 시각을 다시 확인해 주세요.');
- wakeFinish(s,e,false)}
+function wakeSave(){const t=wakeTimes();if(!t)return toast('잠든 시각과 일어난 시각을 넣어 주세요.');if((t.e-t.s)/36e5>20)return toast('잠든 시각을 다시 확인해 주세요.');
+ const txt=wakeGapOf(t)?$('#wkt').value.trim():'';wakeFinish(t.s,t.e,!!t.ls&&+t.s===+t.ls,txt?{start:t.ls,end:t.s,text:txt}:null)}
 /* ---------- AI 정리 (Lynn Log Protocol 3~6장, 8~9장) ---------- */
 let apiKey='',aiBusy=false,fbNote='';
 const AI_MODELS=[['claude-opus-5-5','Opus 5.5 · 가장 정확 (기본)'],['claude-sonnet-5-5','Sonnet 5.5 · 균형'],['claude-haiku-5-5','Haiku 5.5 · 가장 빠르고 저렴']];
@@ -538,7 +552,7 @@ const AI_SCHEMA={type:'object',additionalProperties:false,required:['items','que
 function aiSystem(){return `너는 Lynn Log의 기록 정리 담당이다. Lynn이 말하거나 적은 한 마디(발화)를 엔진별·시간대별 기록과 할 일로 나누어 제안한다. 저장은 Lynn이 확인한 뒤에 앱이 한다. 아래 규칙(Lynn Log Protocol)을 그대로 따른다.
 
 [엔진] 쓴 도구나 장소가 아니라 "무엇을 위해 했는가"로 고른다. 지금 쓸 수 있는 엔진:
-${engines().map(e=>e.id+' '+e.name+': '+({DE:'박사 연구와 학위. 논문 읽기·쓰기, 분석, 세미나, 지도교수 면담, 연구용 문헌 정리. 연구 도구 자체를 고치는 일은 SE',TE:'과외 수업과 그 준비·영업. 수업, 교재 준비, 학부모 통화, 진도 정리, 신규 문의',BE:'LynnBiz·Perfect Flow 등 사업. 상품 기획, 고객 대응, 사업 문서. 개인용 도구 개발은 SE',SE:'일하는 체계 자체를 만들고 고치는 일. Lynn Project 정비, Lynn Log 앱 개발, AI·자동화 설정. AI를 써서 한 연구·수업 준비는 그 목적의 엔진',LE:'생활 유지와 행정. 집안일, 장보기, 가계부, 은행·서류, 병원, 이동',RE:'몸과 마음의 회복. 식사, 휴식, 낮잠, 산책, 운동, 명상. 밤잠은 기록하지 않음',EE:'영어 학습. 토익, 회화, 단어. 연구용 영어 논문 읽기는 DE'}[e.id]||e.desc)).join('\n')}
+${engines().map(e=>e.id+' '+e.name+': '+({DE:'박사 연구와 학위. 논문 읽기·쓰기, 분석, 세미나, 지도교수 면담, 연구용 문헌 정리. 연구 도구 자체를 고치는 일은 SE',TE:'과외 수업과 그 준비·영업. 수업, 교재 준비, 학부모 통화, 진도 정리, 신규 문의',BE:'LynnBiz·Perfect Flow 등 사업. 상품 기획, 고객 대응, 사업 문서. 개인용 도구 개발은 SE',SE:'일하는 체계 자체를 만들고 고치는 일. Lynn Project 정비, Lynn Log 앱 개발, AI·자동화 설정. AI를 써서 한 연구·수업 준비는 그 목적의 엔진',LE:'생활 유지와 행정. 집안일, 장보기, 가계부, 은행·서류, 병원, 이동',RE:'몸과 마음의 회복. 식사, 휴식, 산책, 운동, 명상. 잠은 SL',SL:'잠. 밤잠과 낮잠. Lynn이 잤다고 말한 시간만 기록하고 짐작으로 만들지 않는다. 누워서 쉬기만 한 것은 RE',EE:'영어 학습. 토익, 회화, 단어. 연구용 영어 논문 읽기는 DE'}[e.id]||e.desc)).join('\n')}
 - 기록 하나에 엔진 하나. 두 엔진에 걸치면 기록을 둘로 나눈다. 나눌 수 없으면 시간이 더 든 쪽.
 - 준비와 뒷정리는 본 일의 엔진. 이동은 LE. 식사는 RE(식사하며 한 회의처럼 목적이 다르면 그 목적의 엔진).
 - 엔진 없는 기록은 두지 않는다. 정할 수 없으면 Q1로 묻는다.
@@ -650,7 +664,7 @@ function showDraft(){const d=$('#dlg'),answered=(draft.questions||[]).some(q=>q.
 function draftAct(D){const i=+D.i,it=draft&&draft.items[i];if(!draft)return;
  if(D.dact==='ans'){const q=draft.questions[i];q.answer=q.answer===D.v?null:D.v;return showDraft()}
  if(D.dact==='commit')return (draft.questions||[]).some(q=>q.answer)?refine():commit();
- if(D.dact==='cancel'){draft=null;$('#dlg').close();return}
+ if(D.dact==='cancel'){draft=null;$('#dlg').close();if(wakeRest){$('#txt').value=wakeRest;wakeRest=''}return}
  if(D.dact==='merge'){const rs=draft.items.filter(x=>x.type==='rec'),f=rs[0],st=rs.filter(r=>r.start);
   f.text=rs.map(r=>r.text).join(', ');f.start=st.length?new Date(Math.min(...st.map(r=>+r.start))):null;f.end=new Date(Math.max(...rs.map(r=>+r.end)));f.est=!!f.gest;f.check=rs.map(r=>r.check).find(Boolean)||null;if(!f.start&&rs.some(r=>r.notime)){f.notime=true;f.mins=rs.reduce((a,r)=>a+(r.mins||0),0)}
   draft.items=draft.items.filter(x=>x.type!=='rec'||x===f);draft.questions=[];f.nc=!!(draft.unans)}
@@ -672,7 +686,8 @@ async function commit(){const d=draft;draft=null;let nr=0,nt=0,nc=0,nn=0,nh=0,nk
   else done(it.todo)}
  if(d.usesOngoing)S.ongoing=null;
  await save();if($('#dlg').open)$('#dlg').close();resetComposer();
- toast([nr&&`${d.back?(d.back===addDays(today(),-1)?'어제 ':(pdate(d.back).getMonth()+1)+'/'+pdate(d.back).getDate()+' '):''}기록 ${nr}건`,nt&&`할 일 ${nt}개 추가`,nc&&`할 일 ${nc}개 완료`,nn&&`메모 ${nn}건`,nh&&`습관 ${nh}개 추가`,nk&&`습관 ${nk}개 체크`,ng&&`생각 ${ng}개(생각 탭에 담음)`].filter(Boolean).join(', ')+' 저장했어요.'+(fbNote?' '+fbNote:''));fbNote=''}
+ toast([nr&&`${d.back?(d.back===addDays(today(),-1)?'어제 ':(pdate(d.back).getMonth()+1)+'/'+pdate(d.back).getDate()+' '):''}기록 ${nr}건`,nt&&`할 일 ${nt}개 추가`,nc&&`할 일 ${nc}개 완료`,nn&&`메모 ${nn}건`,nh&&`습관 ${nh}개 추가`,nk&&`습관 ${nk}개 체크`,ng&&`생각 ${ng}개(생각 탭에 담음)`].filter(Boolean).join(', ')+' 저장했어요.'+(fbNote?' '+fbNote:''));fbNote='';
+ if(wakeRest){const r=wakeRest;wakeRest='';$('#txt').value=r;return submit()}} // 일어났다는 말과 함께 한 다른 말을 이어서 정리한다
 function finishOngoing(){$('#txt').value='끝';submit()}
 function resetComposer(){manual=null;recDate=null;sel=null;picked=null;usedVoice=false;pendingPhotos=[];render()}
 /* ---------- 습관 (해빗 트래커) ---------- */
@@ -928,22 +943,28 @@ function timelineHtml(es){const rows=[],gap=(a,b,l)=>`<button class="gap" data-g
   rows.push(entryHtml(e));const en=new Date(e.end);if(!prevEnd||en>prevEnd)prevEnd=en}
  const first=es.find(e=>e.start);rows.reverse();rows.push(gap('',first?hm(first.start):'','더 이른 시간 기록하기'));return rows.join('')}
 function rerender(){const el=$('#txt'),keep=el?el.value:'';render();if($('#txt'))$('#txt').value=keep}
-function feedback(d){const es=entriesOf(d),by=sumByEngine(es),tot=Object.values(by).reduce((a,b)=>a+b,0),ts=todosOf(d),dy=day(d),out=[];
+function feedback(d){const es=entriesOf(d),by=sumByEngine(es),sl=by.SL||0;delete by.SL;const tot=Object.values(by).reduce((a,b)=>a+b,0),ts=todosOf(d),dy=day(d),out=[];
  if(!es.length)return['기록이 없는 날이에요. 내일은 한 건만 남겨 봐요.'];
  const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
- out.push(`기록된 시간은 ${fmtMin(tot)}이고, 가장 많이 쓴 곳은 ${top?eng(top[0]).name+' '+fmtMin(top[1]):'아직 없음'}이에요.`);
+ if(tot||!sl)out.push(`기록된 시간은 ${fmtMin(tot)}이고, 가장 많이 쓴 곳은 ${top?eng(top[0]).name+' '+fmtMin(top[1]):'아직 없음'}이에요.`);
+ if(sl)out.push(`수면은 ${fmtMin(sl)}이에요.`);
  if(!by.RE)out.push('회복 기록이 없어요. 회복은 다른 모든 엔진의 기반이에요.');
  if(!by.DE)out.push('연구 시간이 기록되지 않았어요. 내일은 10분 착수부터 해 봐요.');
  if(ts.length)out.push(`할 일 ${ts.length}개 중 ${ts.filter(t=>t.done).length}개를 끝냈어요.`);
  const un=es.filter(e=>e.minutes==null).length;if(un)out.push(`시간이 비어 있는 기록이 ${un}건 있어요. 눌러서 채울 수 있어요.`);
  if(dy.condition===1&&tot>=240)out.push('컨디션이 낮은 날인데도 많이 움직였어요. 내일은 강도를 낮춰도 괜찮아요.');
  return out}
-/* 막대 줄: RE는 코드는 그대로 두고 회복과 수면(낮잠 포함) 두 줄로 나눈다 */
+/* 막대 줄: 엔진마다 한 줄. 수면은 SL 엔진이다 */
 const isRest=t=>/수면|취침|밤잠|잠자|낮잠/.test(t);
-function engRows(es){const out=[];for(const e of engines()){const mine=es.filter(x=>x.engine===e.id);if(!mine.length)continue;
-  const parts=e.id==='RE'?[[e.id,e.name,mine.filter(x=>!isRest(x.text)),1],[e.id+':sleep','수면',mine.filter(x=>isRest(x.text)),.55]]:[[e.id,e.name,mine,1]];
-  for(const[key,name,list,op]of parts)if(list.length)out.push({key,e,name,mine:list,op,v:list.reduce((a,x)=>a+(x.minutes||0),0)})}
+function engRows(es){const out=[];for(const e of S.settings.engines.filter(e=>e.on||es.some(x=>x.engine===e.id)).map(tint)){const mine=es.filter(x=>x.engine===e.id);if(!mine.length)continue;
+  out.push({key:e.id,e,name:e.name,mine,op:1,v:mine.reduce((a,x)=>a+(x.minutes||0),0)})}
  return out}
+/* 예전에 RE로 남긴 수면·낮잠을 SL로 옮긴다 (한 번만) */
+function migrate(){const E=S.settings.engines;
+ if(!E.some(e=>e.id==='SL')){const sl=Object.assign({},DEFAULT_ENGINES.find(e=>e.id==='SL')),i=E.findIndex(e=>e.id==='RE');E.splice(i<0?E.length:i+1,0,sl)}
+ for(const d of DEFAULT_ENGINES)if(!E.some(e=>e.id===d.id))E.push(d);
+ if(!S.settings.slMig){S.settings.slMig=1;const re=E.find(e=>e.id==='RE');if(re)re.kw=re.kw.filter(k=>k!=='낮잠'&&k!=='잠');
+  for(const x of S.entries.concat(S.plans||[]))if(x.engine==='RE'&&isRest(x.text||''))x.engine='SL'}}
 function engineBars(es){const rows=engRows(es).filter(r=>r.v),max=Math.max(1,...rows.map(r=>r.v));return rows.map(r=>`<div class="erow"><span>${r.e.id} ${esc(r.name)}</span><div class="bar"><i style="--c:${r.e.color};opacity:${r.op};width:${r.v/max*100}%"></i></div><span>${fmtMin(r.v)}</span></div>`).join('')||'<p class="muted empty">측정된 시간이 없어요.</p>'}
 /* 엔진을 누르면 그 엔진에서 시간을 많이 쓴 낱말을 크게 보여 준다 */
 let openEng=null;
@@ -992,10 +1013,10 @@ function rangeStats(){const[a,b]=rangeDates(),es=S.entries.filter(e=>e.date>=a&&
 /* ---------- 계획과 실제 비교 (하루는 새벽 4시부터) ---------- */
 let cmpDate=null,cmpScale=null;const HH=60,HS=16,MINB=15; // 한 시간 60px, 수면만 있는 시간은 16px로 줄인다. 짧은 블록도 최소 20분 높이
 const offMin=(dt,d)=>Math.round((new Date(dt)-atOn(d,pad(DAY_START)+':00'))/60000);
-const isSleep=t=>/수면|취침|밤잠|잠자/.test(t);
+const isSleep=x=>x.engine==='SL'?!/낮잠/.test(x.text):/수면|취침|밤잠|잠자/.test(x.text);
 const mm2hm=m=>{const t=(DAY_START*60+Math.round(m))%1440;return pad(Math.floor(t/60))+':'+pad(t%60)};
 /* 세로 눈금: 수면 블록만 있는 시간대는 좁게 그린다 */
-function mkScale(all){const h=[];for(let k=0;k<24;k++){const o=all.filter(x=>x.a<(k+1)*60&&x.b>k*60);h.push(o.length&&o.every(x=>isSleep(x.text))?HS:HH)}
+function mkScale(all){const h=[];for(let k=0;k<24;k++){const o=all.filter(x=>x.a<(k+1)*60&&x.b>k*60);h.push(o.length&&o.every(isSleep)?HS:HH)}
  const cum=[0];h.forEach(v=>cum.push(cum[cum.length-1]+v));
  return{cum,H:cum[24],pos:m=>{m=Math.max(0,Math.min(1440,m));const k=Math.min(23,Math.floor(m/60));return cum[k]+(m-k*60)/60*h[k]},
   inv:y=>{y=Math.max(0,Math.min(cum[24],y));let k=0;while(k<23&&cum[k+1]<=y)k++;return k*60+(y-cum[k])/h[k]*60}}}
@@ -1006,10 +1027,13 @@ function layBlocks(list){const out=[];let cl=[],end=-1;list=list.map(x=>Object.a
 function blk(x,cls,sc){const g=eng(x.engine),top=sc.pos(x.a),h=Math.max(4,sc.pos(x.v)-top-1),st=x.n>1?Math.min(24,56/(x.n-1)):0,lf=x.col*st;
  return`<button class="blk ${cls||''}${x.n>1?' lay':''}" ${x.attr} data-a="${x.a}" data-b="${x.b}" style="--c:${g.color};top:${top}px;height:${h}px;left:calc(${lf}% + 1px);width:calc(${100-lf}% - 2px);z-index:${x.col+1}" aria-label="${esc(g.name)} ${esc(x.text)} ${fmtMin(x.b-x.a)}">${h>=11?`<b>${g.id}</b> ${esc(x.text)}`:''}</button>`}
 const planMin=(p,d)=>[offMin(atOn(d,p.start),d),offMin(atOn(d,p.end),d)];
-function cmpHtml(){const d=cmpDate||today(),t=pdate(d),es=entriesOf(d),ps=S.plans.filter(p=>p.date===d),aby=sumByEngine(es.filter(e=>e.start)),pby={};
+/* 그 날(새벽 4시~다음 새벽 4시)에 걸친 기록. 밤잠처럼 새벽 4시를 넘는 기록은 전날과 다음 날 표에 모두 나온다 */
+function spanOf(d){const a=+atOn(d,pad(DAY_START)+':00'),b=a+864e5;return S.entries.filter(e=>e.start&&new Date(e.start)<b&&new Date(e.end)>a).sort((x,y)=>x.start.localeCompare(y.start))}
+function cmpHtml(){const d=cmpDate||today(),t=pdate(d),es=entriesOf(d),sp=spanOf(d),ps=S.plans.filter(p=>p.date===d),aby={},pby={};
+ sp.forEach(e=>{const m=Math.min(1440,offMin(e.end,d))-Math.max(0,offMin(e.start,d));if(m>0)aby[e.engine]=(aby[e.engine]||0)+m}); // 이 날 안에 든 만큼만 센다
  ps.forEach(p=>{const[a,b]=planMin(p,d);pby[p.engine]=(pby[p.engine]||0)+Math.max(0,b-a)});
  const mx=Math.max(1,...Object.values(pby),...Object.values(aby)),un=es.filter(e=>!e.start).length,pt=Object.values(pby).reduce((x,y)=>x+y,0),at=Object.values(aby).reduce((x,y)=>x+y,0);
- const P=layBlocks(ps.map(p=>{const[a,b]=planMin(p,d);return{a,b,engine:p.engine,text:p.text,attr:`data-plan="${p.id}"`}})),A=layBlocks(es.filter(e=>e.start).map(e=>({a:offMin(e.start,d),b:offMin(e.end,d),engine:e.engine,text:e.text,attr:`data-edit="${e.id}"`})));
+ const P=layBlocks(ps.map(p=>{const[a,b]=planMin(p,d);return{a,b,engine:p.engine,text:p.text,attr:`data-plan="${p.id}"`}})),A=layBlocks(sp.map(e=>({a:offMin(e.start,d),b:offMin(e.end,d),engine:e.engine,text:e.text,attr:`data-edit="${e.id}"`})));
  const sc=cmpScale=mkScale(P.concat(A)),lines=sc.cum.slice(0,24).map(y=>`<i class="hl" style="top:${y}px"></i>`).join('');
  return`<div class="row" style="margin-bottom:8px"><button class="btn plain" data-cshift="-1" aria-label="이전 날">◀</button><div class="grow" style="text-align:center"><b>계획과 실제</b><br><span class="muted">${t.getMonth()+1}월 ${t.getDate()}일 ${WD[t.getDay()]}요일${d===today()?' · 오늘':''}</span></div><button class="btn plain" data-cshift="1" aria-label="다음 날">▶</button></div>
  <div style="margin-bottom:12px">${engines().filter(e=>pby[e.id]||aby[e.id]).map(e=>{const p=pby[e.id]||0,a=aby[e.id]||0,df=a-p;return`<div class="cmprow"><span><b style="color:${e.color}">${e.id}</b> ${esc(e.name)}</span><div><div class="bar"><i style="--c:${e.color};opacity:.45;width:${p/mx*100}%"></i></div><div class="bar"><i style="--c:${e.color};width:${a/mx*100}%"></i></div><span class="muted" style="font-size:11px">계획 ${p?fmtMin(p):'없음'} · 실제 ${a?fmtMin(a):'없음'}${p&&df?` · ${df>0?'+':'−'}${fmtMin(Math.abs(df))}`:''}</span></div></div>`}).join('')||'<p class="muted">이 날의 계획과 기록이 없어요.</p>'}</div>
@@ -1025,7 +1049,7 @@ let drag=null,dragJust=false;
 function dragEnd(apply){const g=drag;drag=null;if(!g)return;clearTimeout(g.t);if(!g.on)return;dragJust=true;setTimeout(()=>dragJust=false,450);
  const a=+g.b.dataset.a;if(!apply||g.na==null||g.na===a){render();return}
  const d=cmpDate||today(),base=atOn(d,pad(DAY_START)+':00');
- if(g.b.dataset.edit){const e=S.entries.find(x=>x.id===g.b.dataset.edit);if(e){const dur=new Date(e.end)-new Date(e.start),st=new Date(+base+g.na*60000);e.start=st.toISOString();e.end=new Date(+st+dur).toISOString();e.estimated=false}}
+ if(g.b.dataset.edit){const e=S.entries.find(x=>x.id===g.b.dataset.edit);if(e){const dur=new Date(e.end)-new Date(e.start),st=new Date(+new Date(e.start)+(g.na-a)*60000);e.start=st.toISOString();e.end=new Date(+st+dur).toISOString();e.estimated=false}}
  else{const p=S.plans.find(x=>x.id===g.b.dataset.plan);if(p){const[pa,pb]=planMin(p,d);p.start=mm2hm(g.na);p.end=mm2hm(Math.min(1439,g.na+(pb-pa)))}}
  save();render()}
 document.addEventListener('pointerdown',ev=>{const b=ev.target.closest('.blk');if(!b||b.id==='selblk'||!cmpScale||drag)return;
@@ -1256,8 +1280,6 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(D.act==='yday'){recDate=addDays(today(),-1);manual={s:'',e:''};rerender();scrollTo(0,0);if(!listening)toggleMic(true)}
  else if(D.act==='ydayoff'){recDate=null;manual=null;rerender()}
  else if(D.act==='foldtodo'){S.settings.todoFold=S.settings.todoFold===false;save();rerender()}
- else if(D.act==='wakeyes'){if(wake)wakeFinish(new Date(wake.last.end),wake.end,true)}
- else if(D.act==='wakeno'){$('#wkfix').hidden=false;$('#wksave').hidden=false;$('#wkno').hidden=true;$('#wkyes').hidden=true;const q=$('#wkq');if(q)q.hidden=true;$('#wks').focus()}
  else if(D.act==='wakesave')wakeSave();
  else if(D.act==='wakeskip')wakeFinish(null);
  else if(D.act==='foldlog'){logOpen=!logOpen;rerender()}
@@ -1332,8 +1354,8 @@ document.addEventListener('change',ev=>{const t=ev.target;
  else if(t.id==='aimodel'){S.settings.ai.model=t.value;save()}
  else if(t.dataset.gcal){const sel=new Set(S.settings.gcalSel||[]);t.checked?sel.add(t.dataset.gcal):sel.delete(t.dataset.gcal);S.settings.gcalSel=[...sel];save()}
  else if(t.id==='gcid'){S.settings.gcid=t.value.trim();gTok=null;save();render();toast(S.settings.gcid?'클라이언트 ID를 저장했어요.':'클라이언트 ID를 지웠어요.')}
- else if(t.id==='restore'&&t.files[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o.entries||!o.settings)throw 0;if(confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')){S=o;if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};save();render();toast('백업을 불러왔어요.')}}).catch(()=>toast('백업 파일을 읽지 못했어요.'))}});
-document.addEventListener('input',ev=>{if(ev.target.id==='txt')autoPick();else if(ev.target.dataset.qi&&draft){const q=draft.questions[+ev.target.dataset.qi];q.answer=ev.target.value.trim()||null;document.querySelectorAll('#dlg [data-dact=ans]').forEach(c=>{if(c.dataset.i===ev.target.dataset.qi)c.classList.remove('on')});$('#dlg [data-dact=commit]').textContent=draft.questions.some(x=>x.answer)?'답 반영하기':'저장'}else if(ev.target.id==='q'){query=ev.target.value;$('#hits').innerHTML=hitsHtml(S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50))}});
+ else if(t.id==='restore'&&t.files[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o.entries||!o.settings)throw 0;if(confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')){S=o;if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};migrate();save();render();toast('백업을 불러왔어요.')}}).catch(()=>toast('백업 파일을 읽지 못했어요.'))}});
+document.addEventListener('input',ev=>{if(ev.target.id==='txt')autoPick();else if(ev.target.id==='wks'||ev.target.id==='wke')wakeUpd();else if(ev.target.dataset.qi&&draft){const q=draft.questions[+ev.target.dataset.qi];q.answer=ev.target.value.trim()||null;document.querySelectorAll('#dlg [data-dact=ans]').forEach(c=>{if(c.dataset.i===ev.target.dataset.qi)c.classList.remove('on')});$('#dlg [data-dact=commit]').textContent=draft.questions.some(x=>x.answer)?'답 반영하기':'저장'}else if(ev.target.id==='q'){query=ev.target.value;$('#hits').innerHTML=hitsHtml(S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50))}});
 document.addEventListener('submit',ev=>{if(ev.target.id==='habitform'){ev.preventDefault();if(addHabit($('#habittxt').value)){save();toast('습관을 추가했어요.')}const keep=$('#txt').value;render();$('#txt').value=keep}
  else if(ev.target.id==='todoform'){ev.preventDefault();addTodo($('#todotxt').value);const keep=$('#txt').value;render();$('#txt').value=keep}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;checkUpdate();const t=$('#txt');if(tab==='today'&&t&&!t.value&&!$('#dlg').open){if(recDate){recDate=null;manual=null}render()}}); // 자리를 비웠다 돌아오면 어제 기록 쓰기를 풀어, 오늘 일이 어제로 들어가지 않게 한다
@@ -1350,7 +1372,7 @@ async function checkUpdate(byHand){let v;
  location.replace(location.pathname+'?v='+encodeURIComponent(v))}
 
 /* ---------- 시작 ---------- */
-(async()=>{try{const s=await kget('state');apiKey=(await kget('apikey').catch(()=>''))||'';if(s){S=Object.assign(S,s);if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];for(const d of DEFAULT_ENGINES)if(!S.settings.engines.some(e=>e.id===d.id))S.settings.engines.push(d)}}catch(e){toast('저장소를 열지 못했어요.')}
+(async()=>{try{const s=await kget('state');apiKey=(await kget('apikey').catch(()=>''))||'';if(s){S=Object.assign(S,s);if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];migrate()}}catch(e){toast('저장소를 열지 못했어요.')}
  render();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
  checkUpdate();
