@@ -358,7 +358,7 @@ input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;padd
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VERSION='0.35.1';
+const APP_VERSION='0.36.0';
 /* ---------- 기본 도구 ---------- */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -393,7 +393,26 @@ const DEFAULT_ENGINES=[
  {id:'EE',name:'영어',desc:'영어·토익',color:'#D9734E',on:false,kw:['영어','토익','단어','리스닝','회화']}
 ];
 let S={entries:[],todos:[],notes:[],plans:[],days:{},ongoing:null,settings:{engines:DEFAULT_ENGINES,reviewTime:'22:30',autoVoice:true,ai:{on:true,model:'claude-opus-5-5'}}};
-const save=()=>kset('state',S).catch(()=>toast('저장에 실패했어요. 저장 공간을 확인해 주세요.'));
+const save=()=>{queueSync();return kset('state',S).catch(()=>toast('저장에 실패했어요. 저장 공간을 확인해 주세요.'))};
+
+/* ---------- 내 서버로 올리기 (보기 전용 사본) ---------- */
+// 기록이 바뀌면 전체 사본을 내 서버로 올린다. 올리기만 하고 받아 오지 않는다. 서버에 닿지 못하면 표시해 두었다가 다음에 다시 올린다.
+// 사진 원본과 API 키는 보내지 않는다. 열쇠는 기록과 따로 저장해 백업 파일에 들어가지 않는다.
+let syncToken='',syncT=null,syncBusy=false,syncSeq=0,syncErr='';
+const syncUrl=()=>(S.settings.sync||{}).url||'';
+const syncOn=()=>!!(syncUrl()&&syncToken);
+const syncDirty=()=>!!localStorage.getItem('syncDirty');
+const syncBody=()=>JSON.stringify({app:'lynn-log',version:APP_VERSION,sentAt:new Date().toISOString(),state:S},(k,v)=>k==='data'&&typeof v==='string'&&v.startsWith('data:image')?undefined:v);
+function queueSync(){if(!syncOn())return;syncSeq++;localStorage.setItem('syncDirty','1');clearTimeout(syncT);syncT=setTimeout(pushSync,4000)}
+async function pushSync(){if(!syncOn()||syncBusy)return false;clearTimeout(syncT);syncT=null;syncBusy=true;const n=syncSeq,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);let ok=false;
+ try{const r=await fetch(syncUrl()+'/state',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+syncToken},body:syncBody(),signal:ac.signal});
+  if(r.ok){ok=true;syncErr='';localStorage.setItem('syncAt',new Date().toISOString())}else syncErr=r.status===401?'key':'http '+r.status}
+ catch(e){syncErr='net'}
+ clearTimeout(tm);syncBusy=false;
+ if(ok){if(n===syncSeq)localStorage.removeItem('syncDirty');else syncT=setTimeout(pushSync,4000)} // 올리는 사이에 또 바뀌었으면 한 번 더 올린다
+ return ok}
+function syncState(){if(!syncOn())return'서버 주소와 열쇠를 넣으면 켜져요.';const at=localStorage.getItem('syncAt');
+ return(at?'마지막으로 올린 때: '+new Date(at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'아직 올린 적이 없어요.')+(syncDirty()?' 아직 올리지 못한 변경이 있어요. 서버에 닿으면 다시 올려요.':'')}
 const HANJI={DE:'#5A6FB8',TE:'#D4955A',BE:'#A56488',SE:'#7D66C6',LE:'#4E8E90',RE:'#5E9A78',SL:'#8490A6',EE:'#C56F7C'};
 const tint=e=>{if(HANJI[e.id]&&e.color!==HANJI[e.id])e.color=HANJI[e.id];return e};
 const engines=()=>S.settings.engines.filter(e=>e.on).map(tint);
@@ -1241,9 +1260,14 @@ function vSettings(){return`<div class="card"><h2>엔진</h2>${S.settings.engine
  <div class="card"><h2>Google Calendar</h2><p class="muted" style="margin-bottom:6px">캘린더의 일정을 읽어 통계의 "계획"으로 가져와요. 읽기만 하고 캘린더를 고치지 않아요. 가져온 일정은 이 휴대폰 안에만 저장돼요.</p>
  <label for="gcid">Google 클라이언트 ID</label><input type="text" id="gcid" autocomplete="off" value="${esc(S.settings.gcid||'')}" placeholder="….apps.googleusercontent.com">
  ${gcalList()}<p class="muted" style="margin-top:8px">${S.settings.gcid?'통계 탭의 "캘린더에서 가져오기"를 누르면 돼요.':'Google Cloud에서 한 번 만들어 붙여 넣어요.'}${Object.keys(S.settings.planMap||{}).length?' 엔진을 기억한 일정 제목 '+Object.keys(S.settings.planMap).length+'개.':''}</p></div>
+ <div class="card"><h2>내 서버로 올리기</h2><p class="muted" style="margin-bottom:6px">기록이 바뀔 때마다 사본을 내 서버로 올려 대시보드에서 볼 수 있게 해요. 올리기만 하고 서버에서 받아 오지는 않아요. 사진과 API 키는 보내지 않아요.</p>
+ <label for="syncurl">서버 주소</label><input type="text" id="syncurl" inputmode="url" autocomplete="off" value="${esc(syncUrl())}" placeholder="https://…">
+ <label for="synckey">열쇠 <span>${syncToken?'· 저장됨':'· 없음'}</span></label><input type="password" id="synckey" autocomplete="off" placeholder="${syncToken?'새 열쇠로 바꾸려면 붙여 넣기':'서버가 만든 열쇠 붙여 넣기'}" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)">
+ <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn" data-act="savesync">저장하고 올려 보기</button>${syncOn()?'<button class="btn plain" data-act="delsync">연결 끊기</button>':''}</div>
+ <p class="muted" style="margin-top:8px">${syncState()}</p></div>
  <div class="card"><h2>개발 메모 ${S.notes.length}건</h2><p class="muted" style="margin-bottom:6px">말로 물어본 것과 앱에 대한 의견이 여기 쌓여요. 개발할 때 내보내서 PC로 보내요.</p>${S.notes.slice(-5).reverse().map(n=>`<div class="entry"><span class="grow"><span class="time">${n.date.slice(5)} ${hm(n.created)}</span><br>${esc(n.text)}${noteAns(n)}</span><button class="btn plain" data-delnote="${n.id}" aria-label="메모 삭제">✕</button></div>`).join('')}${S.notes.length>5?`<p class="muted">이전 ${S.notes.length-5}건은 내보낸 파일에서 볼 수 있어요.</p>`:''}
  <div class="row" style="margin-top:10px"><button class="btn ghost" data-act="exportnotes" ${S.notes.length?'':'disabled'}>메모 내보내기</button>${S.notes.length?'<button class="btn plain" data-act="clearnotes">모두 비우기</button>':''}</div></div>
- <div class="card"><h2>데이터</h2><p class="muted" style="margin-bottom:10px">기록은 이 휴대폰 안에만 저장돼요. 가끔 백업 파일을 내보내 두세요.</p>
+ <div class="card"><h2>데이터</h2><p class="muted" style="margin-bottom:10px">${syncOn()?'기록은 이 휴대폰 안에 저장되고, 사본이 내 서버로 올라가요.':'기록은 이 휴대폰 안에만 저장돼요.'} 가끔 백업 파일을 내보내 두세요.</p>
  <div class="row"><button class="btn ghost" data-act="backup">전체 백업</button><label class="btn ghost" style="margin:0;font-size:16px">백업 불러오기<input type="file" id="restore" accept="application/json" hidden></label></div>
  <p class="muted" style="margin-top:10px">기록 ${S.entries.length}건 · 할 일 ${S.todos.length}개</p></div>
  <p class="muted" style="text-align:center">Lynn Log Mobile v${APP_VERSION} · <button data-act="update" style="color:var(--accent);padding:8px 4px">업데이트 확인</button></p>`}
@@ -1410,6 +1434,12 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(D.act==='savekey'){const v=$('#aikey').value.trim();if(!v)return toast('키를 붙여 넣어 주세요.');apiKey=v;await kset('apikey',v);render();toast('키를 저장했어요. 연결 시험을 눌러 확인해 보세요.')}
  else if(D.act==='delkey'){if(confirm('저장한 API 키를 지울까요?')){apiKey='';await kdel('apikey');render();toast('키를 지웠어요.')}}
  else if(D.act==='testai'){if(!apiKey)return toast('먼저 키를 저장해 주세요.');b.disabled=true;b.textContent='시험하는 중…';try{const o=await callAI(aiInput('방금 10분 동안 연결 시험을 했어',new Date(),null));toast('연결됐어요. 기록 '+o.items.length+'건으로 읽었어요.')}catch(e){toast(e.message==='key'?'키가 맞지 않아요.':'연결하지 못했어요 ('+e.message+').')}b.disabled=false;b.textContent='연결 시험'}
+ else if(D.act==='savesync'){const u=$('#syncurl').value.trim().replace(/\/+$/,''),k=$('#synckey').value.trim();
+  if(!/^https:\/\/.+|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(u))return toast('주소는 https://로 시작해야 해요.');
+  if(!k&&!syncToken)return toast('열쇠를 붙여 넣어 주세요.');
+  S.settings.sync={url:u};if(k){syncToken=k;await kset('synctoken',k)}save();b.disabled=true;b.textContent='올리는 중…';const ok=await pushSync();render();
+  toast(ok?'서버에 올렸어요.':syncErr==='key'?'열쇠가 맞지 않아요.':'서버에 닿지 못했어요 ('+syncErr+'). 주소와 연결을 확인해 주세요.')}
+ else if(D.act==='delsync'){if(confirm('서버로 올리기를 끌까요? 서버에 이미 올라간 사본은 그대로 남아요.')){clearTimeout(syncT);syncToken='';await kdel('synctoken');delete S.settings.sync;localStorage.removeItem('syncDirty');localStorage.removeItem('syncAt');save();render();toast('서버로 올리기를 껐어요.')}}
  else if(D.act==='backup')download(`lynnlog-backup-${today()}.json`,JSON.stringify(S),'application/json');
  else if(D.act==='thinksort')thinkSort();
  else if(D.tview){thinkView=D.tview;rerender()}
@@ -1434,11 +1464,12 @@ document.addEventListener('change',ev=>{const t=ev.target;
  else if(t.id==='aimodel'){S.settings.ai.model=t.value;save()}
  else if(t.dataset.gcal){const sel=new Set(S.settings.gcalSel||[]);t.checked?sel.add(t.dataset.gcal):sel.delete(t.dataset.gcal);S.settings.gcalSel=[...sel];save()}
  else if(t.id==='gcid'){S.settings.gcid=t.value.trim();gTok=null;save();render();toast(S.settings.gcid?'클라이언트 ID를 저장했어요.':'클라이언트 ID를 지웠어요.')}
- else if(t.id==='restore'&&t.files[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o.entries||!o.settings)throw 0;if(confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')){S=o;if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};migrate();save();render();toast('백업을 불러왔어요.')}}).catch(()=>toast('백업 파일을 읽지 못했어요.'))}});
+ else if(t.id==='restore'&&t.files[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o.entries||!o.settings)throw 0;if(confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')){const sy=S.settings.sync;S=o;if(sy)S.settings.sync=sy;if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};migrate();save();render();toast('백업을 불러왔어요.')}}).catch(()=>toast('백업 파일을 읽지 못했어요.'))}});
 document.addEventListener('input',ev=>{if(ev.target.id==='txt')autoPick();else if(ev.target.id==='wks'||ev.target.id==='wke')wakeUpd();else if(ev.target.dataset.qi&&draft){const q=draft.questions[+ev.target.dataset.qi];q.answer=ev.target.value.trim()||null;document.querySelectorAll('#dlg [data-dact=ans]').forEach(c=>{if(c.dataset.i===ev.target.dataset.qi)c.classList.remove('on')});$('#dlg [data-dact=commit]').textContent=draft.questions.some(x=>x.answer)?'답 반영하기':'저장'}else if(ev.target.id==='q'){query=ev.target.value;$('#hits').innerHTML=hitsHtml(S.entries.filter(e=>e.text.toLowerCase().includes(query.toLowerCase())).sort((x,y)=>y.end.localeCompare(x.end)).slice(0,50))}});
 document.addEventListener('submit',ev=>{if(ev.target.id==='habitform'){ev.preventDefault();if(addHabit($('#habittxt').value)){save();toast('습관을 추가했어요.')}const keep=$('#txt').value;render();$('#txt').value=keep}
  else if(ev.target.id==='todoform'){ev.preventDefault();addTodo($('#todotxt').value);const keep=$('#txt').value;render();$('#txt').value=keep}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;checkUpdate();const t=$('#txt');if(tab==='today'&&t&&!t.value&&!$('#dlg').open){if(recDate){recDate=null;manual=null}render()}}); // 자리를 비웠다 돌아오면 어제 기록 쓰기를 풀어, 오늘 일이 어제로 들어가지 않게 한다
+window.addEventListener('online',()=>{if(syncDirty())pushSync()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(syncT)pushSync();return}if(syncDirty())pushSync();checkUpdate();const t=$('#txt');if(tab==='today'&&t&&!t.value&&!$('#dlg').open){if(recDate){recDate=null;manual=null}render()}}); // 자리를 비웠다 돌아오면 어제 기록 쓰기를 풀어, 오늘 일이 어제로 들어가지 않게 한다
 
 /* ---------- 새 버전 받기 ---------- */
 // 서버의 version.json이 지금 버전과 다르면 저장해 둔 화면을 비우고 새로 불러온다.
@@ -1452,10 +1483,10 @@ async function checkUpdate(byHand){let v;
  location.replace(location.pathname+'?v='+encodeURIComponent(v))}
 
 /* ---------- 시작 ---------- */
-(async()=>{try{const s=await kget('state');apiKey=(await kget('apikey').catch(()=>''))||'';if(s){S=Object.assign(S,s);if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];migrate()}}catch(e){toast('저장소를 열지 못했어요.')}
+(async()=>{try{const s=await kget('state');apiKey=(await kget('apikey').catch(()=>''))||'';syncToken=(await kget('synctoken').catch(()=>''))||'';if(s){S=Object.assign(S,s);if(!S.settings.ai)S.settings.ai={on:true,model:'claude-opus-5-5'};if(!S.notes)S.notes=[];if(!S.plans)S.plans=[];migrate()}}catch(e){toast('저장소를 열지 못했어요.')}
  render();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
- checkUpdate();
+ checkUpdate();if(syncDirty())pushSync();
  if(S.settings.autoVoice)toggleMic(true)})();
 </script>
 </body>

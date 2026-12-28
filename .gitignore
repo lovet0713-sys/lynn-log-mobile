@@ -3,3 +3,4 @@ android/app/build/
 android/build/
 *.p12
 *.jks
+server/data/
